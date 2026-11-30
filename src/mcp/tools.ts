@@ -5,7 +5,6 @@ import { SCOPE_WRITE } from "../auth/scopes.js";
 import { createOcrToolSchemas, registerOcrTools, type OcrToolSchemas } from "../features/ocr/tools.js";
 import { createOriginalImageToolSchemas, registerOriginalImageTools, type OriginalImageToolSchemas } from "../features/original-images/tools.js";
 import { registerOcrWriteTool } from "../features/ocr/write-tools.js";
-import { registerJapaneseSearchTool } from "../features/japanese-search/tools.js";
 
 /** Flat schema shape retained for callers that create configuration-specific schemas at startup. */
 export type McpToolSchemas = OcrToolSchemas & OriginalImageToolSchemas;
@@ -42,14 +41,6 @@ export function createMcpServer(
       unavailableReason: runtime.ocrWrite.unavailableReason,
       log: runtime.ocrWrite.log,
       requiredScope: SCOPE_WRITE,
-    });
-  }
-
-  if (config.japaneseSearch?.enabled) {
-    registerJapaneseSearchTool(server, {
-      repository: runtime.search.repository,
-      unavailableReason: runtime.search.japaneseUnavailableReason ?? runtime.search.unavailableReason,
-      maxLimit: config.japaneseSearch.maxLimit,
     });
   }
 
