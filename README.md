@@ -54,7 +54,7 @@
 | [セキュリティ](docs/security.md) | トークン管理、認証境界、ログ、ネットワーク上の注意 |
 | [トラブルシューティング](docs/troubleshooting.md) | 401 / 429 / 503、FTS5、DB、Caddy、OAuth の障害対応 |
 | [開発者向け情報](docs/development.md) | ソース構成、アーキテクチャ、型検査・ビルド・テスト |
-| [日本語全文検索](docs/japanese-search.md) | sqlite-vaporetto の導入、専用インデックス構築、`search_ocr_japanese` |
+| [日本語全文検索](docs/japanese-search.md) | sqlite-vaporetto の導入、専用インデックス構築、`search_ocr` との統合 |
 
 ## 認証について
 
