@@ -82,7 +82,7 @@ export function bootstrap(config: AppConfig, options: BootstrapOptions = {}): Ru
     if (config.japaneseSearch?.enabled) {
       try {
         const settings = config.japaneseSearch;
-        search.repository = createOcrSearch({
+        const repository = createOcrSearch({
           database: db,
           standard,
           japanese: {
@@ -92,7 +92,8 @@ export function bootstrap(config: AppConfig, options: BootstrapOptions = {}): Ru
             log,
           },
         });
-        log(search.repository.japaneseEnabled
+        search.repository = repository;
+        log(repository.japaneseEnabled
           ? "[startup] OCR-SEARCH initialized; Japanese index and tokenizer worker enabled"
           : "[startup] OCR-SEARCH initialized; Japanese index unavailable, standard search fallback active");
       } catch (error) {
