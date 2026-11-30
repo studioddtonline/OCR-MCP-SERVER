@@ -1,5 +1,5 @@
 import type { AppConfig } from "../config/types.js";
-import { DEFAULT_JAPANESE_SEARCH_BUSY_TIMEOUT_MS, DEFAULT_JAPANESE_SEARCH_MAX_LIMIT } from "../config/constants.js";
+import { DEFAULT_JAPANESE_SEARCH_BUSY_TIMEOUT_MS } from "../config/constants.js";
 import { openReadOnlyDatabase } from "../features/ocr/sqlite.js";
 import { OcrRepository } from "../features/ocr/repository.js";
 import { OcrWriteRepository, OCR_WRITE_BUSY_TIMEOUT_MS } from "../features/ocr/write-repository.js";
@@ -73,7 +73,6 @@ export function bootstrap(config: AppConfig, options: BootstrapOptions = {}): Ru
   if (!db) {
     search.unavailableReason = databaseUnavailableReason ?? "OCR database unavailable";
     search.unavailableMessage = "OCR database is unavailable";
-    if (config.japaneseSearch?.enabled) search.japaneseUnavailableReason = "OCR database unavailable";
   } else {
     const standard = {
       defaultLimit: config.search.defaultLimit,
@@ -83,21 +82,22 @@ export function bootstrap(config: AppConfig, options: BootstrapOptions = {}): Ru
     if (config.japaneseSearch?.enabled) {
       try {
         const settings = config.japaneseSearch;
-        search.repository = createOcrSearch({
+        const repository = createOcrSearch({
           database: db,
           standard,
           japanese: {
             indexPath: requiredPath(settings.indexPath, "japaneseSearch.indexPath"),
             extensionPath: requiredPath(settings.extensionPath, "japaneseSearch.extensionPath"),
             busyTimeoutMs: settings.busyTimeoutMs ?? DEFAULT_JAPANESE_SEARCH_BUSY_TIMEOUT_MS,
-            maxLimit: settings.maxLimit ?? DEFAULT_JAPANESE_SEARCH_MAX_LIMIT,
             log,
           },
         });
-        log("[startup] OCR-SEARCH initialized; Japanese search worker launched");
+        search.repository = repository;
+        log(repository.japaneseEnabled
+          ? "[startup] OCR-SEARCH initialized; Japanese index and tokenizer worker enabled"
+          : "[startup] OCR-SEARCH initialized; Japanese index unavailable, standard search fallback active");
       } catch (error) {
-        search.japaneseUnavailableReason = describeForLog(error);
-        log("[startup] Japanese search unavailable; standard OCR search will remain available:", search.japaneseUnavailableReason);
+        log("[startup] OCR-SEARCH with Japanese search unavailable; standard OCR search will remain available:", describeForLog(error));
         try {
           search.repository = createOcrSearch({ database: db, standard });
           log("[startup] OCR-SEARCH standard search initialized");

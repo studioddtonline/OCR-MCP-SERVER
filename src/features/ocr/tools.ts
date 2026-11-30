@@ -18,7 +18,7 @@ export interface OcrToolOptions {
   snippetLength: number;
 }
 
-const searchQueryDescription = `検索条件。文字列を指定すると単一語の検索です。1〜2 Unicodeコードポイントは OCR 本文への大文字小文字を区別する部分文字列検索、3文字以上は FTS5 trigram によるフレーズ検索になります。AND/OR/NOT を組み合わせる場合は構造化クエリを指定します。構造は {"type":"term","value":"語"}、{"type":"and"|"or","nodes":[条件,...]}、{"type":"not","node":条件} です。入れ子にできます。例: {"type":"or","nodes":[{"type":"and","nodes":[{"type":"term","value":"宮崎"},{"type":"term","value":"監督"}]},{"type":"and","nodes":[{"type":"term","value":"ラピュタ"},{"type":"not","node":{"type":"term","value":"劇場版"}}]}]}。各 term は1〜${MAX_QUERY_TERM_CODE_POINTS} Unicodeコードポイントです。最大${MAX_QUERY_NODES}ノード、最大${MAX_QUERY_DEPTH}階層、各AND/ORは2〜${MAX_QUERY_CHILDREN}個の子条件です。NOTだけの検索はできません。1〜2文字の term は OCR テーブル全体を走査するため、長い語の検索より遅くなる場合があります。検索語はSQL/FTS構文として解釈せず、文字列として扱います。`;
+const searchQueryDescription = `検索条件。文字列を指定すると単一 term の検索です。各 term は標準 OCR trigram index と、利用可能な場合は Vaporetto 日本語 index の両方で評価されます。AND/OR/NOT を組み合わせる場合は構造化クエリを指定します。構造は {"type":"term","value":"語"}、{"type":"and"|"or","nodes":[条件,...]}、{"type":"not","node":条件} です。入れ子にできます。例: {"type":"or","nodes":[{"type":"and","nodes":[{"type":"term","value":"宮崎"},{"type":"term","value":"監督"}]},{"type":"and","nodes":[{"type":"term","value":"ラピュタ"},{"type":"not","node":{"type":"term","value":"劇場版"}}]}]}。各 term は1〜${MAX_QUERY_TERM_CODE_POINTS} Unicodeコードポイントです。最大${MAX_QUERY_NODES}ノード、最大${MAX_QUERY_DEPTH}階層、各AND/ORは2〜${MAX_QUERY_CHILDREN}個の子条件です。NOTだけの検索はできません。日本語 index が無効または利用不能の場合は標準検索へフォールバックします。検索語はSQL/FTS構文として解釈せず、文字列として扱います。`;
 
 /**
  * Zod remains the runtime validator, but the public MCP schema must describe the
@@ -181,17 +181,29 @@ export function registerOcrTools(
   const fallback = "OCR database operation failed";
 
   server.registerTool("search_ocr", {
-    description: `Search OCR text with either a plain string or a nested AND/OR/NOT query. Each term is evaluated independently: 1–2 Unicode code points use exact, case-sensitive substring matching in OCR text; terms of 3+ code points use an exact phrase-style FTS5 trigram lookup. Structured queries support arbitrary nested {type:'and'|'or', nodes:[...]} and {type:'not', node:...} expressions, with up to ${MAX_QUERY_NODES} nodes and ${MAX_QUERY_DEPTH} levels. Each term may contain at most ${MAX_QUERY_TERM_CODE_POINTS} Unicode code points, and AND/OR nodes may have at most ${MAX_QUERY_CHILDREN} children. A query must contain at least one positive term; NOT-only queries are rejected. One- and two-character terms scan the OCR table and may be slower; terms are treated as literal values, never as raw SQL or FTS5 syntax. Optional label and reviewed filters apply to the whole expression. Results are in record-ID order and include a snippet and nextAfterId; pass nextAfterId as afterId for the next page. Use get_ocr_record for full OCR text.`,
+    description: `Search OCR text with either a plain string or a nested AND/OR/NOT query. Each term is evaluated against the standard OCR index and, when the optional Japanese index is available, the Japanese FTS index. Both indexes participate in the same Boolean AST expression. Structured queries support arbitrary nested {type:'and'|'or', nodes:[...]} and {type:'not', node:...} expressions, with up to ${MAX_QUERY_NODES} nodes and ${MAX_QUERY_DEPTH} levels. Each term may contain at most ${MAX_QUERY_TERM_CODE_POINTS} Unicode code points, and AND/OR nodes may have at most ${MAX_QUERY_CHILDREN} children. A query must contain at least one positive term; NOT-only queries are rejected. When the Japanese index is disabled or unavailable, standard search continues without it. Terms are treated as literal values, never as raw SQL or FTS5 syntax. Optional label and reviewed filters apply to the whole expression. Results are in record-ID order and include a snippet and nextAfterId; pass nextAfterId as afterId for the next page. Use get_ocr_record for full OCR text.`,
     inputSchema: searchOcrInputSchema(schemas.searchOcr, options.maxLimit)
   }, async ({ query, label, reviewed, limit, offset, afterId }, ctx) => guarded("ocr/search_ocr", fallback, async () => {
     if (!search) throw new ClientSafeError(searchUnavailableMessage ?? "OCR search is unavailable", { cause: new Error(searchUnavailableReason ?? "search was not initialized") });
     try {
-      return textResult(await search.search({
+      const result = await search.search({
         query, label, reviewed,
         limit: limit ?? options.defaultLimit,
         offset: offset ?? 0,
         afterId,
-      }, ctx.mcpReq.signal));
+      }, ctx.mcpReq.signal);
+      // Preserve the MCP tool's established snake_case result contract while OCR-SEARCH
+      // exposes a shared camelCase hit type for all consumers.
+      return textResult({
+        ...result,
+        results: result.results.map((hit) => ({
+          id: hit.id,
+          file_path: hit.label,
+          file_name: hit.fileName,
+          reviewed: hit.reviewed,
+          snippet: hit.snippet,
+        })),
+      });
     } catch (error) {
       if (error instanceof OcrSearchError) throw new ClientSafeError(error.message);
       throw error;
