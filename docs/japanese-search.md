@@ -63,7 +63,7 @@ Worker の起動 deadline は 180 秒です。起動前の Worker `error`、予�
 
 ## 5. 検索仕様と鮮度
 
-- `mode=any` は検索語から得たトークンのいずれかに一致、`mode=all` はすべてに一致します。
+- 文字列 query は単一 term として扱います。AND / OR / NOT を使う場合は `search_ocr` の再帰 AST を指定します。
 - 検索クエリは最大500 Unicodeコードポイントです。補助平面文字も1コードポイントとして数えます。
 - `label` と `reviewed` のフィルターは検索時点の OCR DB の値に適用します。
 - 結果の OCR 本文、ラベル、ファイル名、レビュー状態も現在の OCR DB から取得します。
