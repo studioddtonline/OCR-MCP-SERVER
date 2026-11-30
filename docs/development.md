@@ -26,7 +26,7 @@ npm run dev
 - `src/app/`: 起動時の組み立て、リソースの寿命、終了処理。
 - `src/features/ocr/`: OCR DB の読み取り専用接続、書き込み用の別接続、スキーマ検証、非検索 Repository と OCR ツール。
 - `ocr-search` npm dependency: 標準・日本語検索の意味論、クエリ AST の完全検証、SQL、スニペット、Vaporetto インデックスと Worker、検索 CLI / Builder を所有します。MCP は検索 API のアダプターと入力スキーマだけを持ちます。
-- `src/features/japanese-search/`: OCR-SEARCH の日本語検索 API を MCP ツールとして公開する薄いアダプター。
+- 日本語検索: OCR-SEARCH が標準検索と同じ AST に統合して提供します。MCP 側に日本語専用の検索アダプターや Worker は置きません。
 - `src/features/original-images/`: 元画像ストレージの検証、画像 Repository と画像ツール。画像ファイルの読み込み・Base64 化は専用 Worker に分離します。FIFO キューは Runtime が所有する `OriginalImageRepository` のインスタンスに属し、リクエストごとに作られる MCP サーバーへ同じ Repository を注入して共有します。
 - `src/mcp/`: MCP サーバーと機能ツールの登録を組み立てる層。
 - `src/http/`: HTTP ルーティング、認証ゲート、OAuth ハンドラー。
