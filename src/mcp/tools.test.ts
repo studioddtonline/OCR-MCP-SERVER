@@ -118,13 +118,13 @@ test("search_ocr passes a nested boolean query to the repository", async () => {
     ] };
     const out = await call("search_ocr", { query });
     assert.equal(out.isError, undefined);
-    assert.deepEqual(JSON.parse(out.text), { results: [{ id: 4, label: "Book A", fileName: "004.webp", reviewed: 0, snippet: "…宮崎監督…" }], returned: 1, offset: 0, limit: 20, nextAfterId: null });
+    assert.deepEqual(JSON.parse(out.text), { results: [{ id: 4, file_path: "Book A", file_name: "004.webp", reviewed: 0, snippet: "…宮崎監督…" }], returned: 1, offset: 0, limit: 20, nextAfterId: null });
     assert.deepEqual(receivedQuery, query);
   }, {
     repository: {
       search: async (options: { query: unknown }) => {
         receivedQuery = options.query;
-        return { results: [{ id: 4, file_path: "Book A", file_name: "004.webp", reviewed: 0, snippet: "…宮崎監督…" }], returned: 1, offset: 0, limit: 20, nextAfterId: null };
+        return { results: [{ id: 4, label: "Book A", fileName: "004.webp", reviewed: 0, snippet: "…宮崎監督…" }], returned: 1, offset: 0, limit: 20, nextAfterId: null };
       },
       searchJapanese: async () => { throw new Error("unused"); },
       close: () => undefined,
