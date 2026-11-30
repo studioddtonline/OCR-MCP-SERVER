@@ -1,6 +1,6 @@
 # 日本語全文検索
 
-日本語全文検索の実装は [OCR-SEARCH](https://github.com/studioddtonline/OCR-SEARCH) が所有します。MCP サーバー側は `search_ocr_japanese` ツール、設定、認証境界だけを担当し、トークナイザー、専用 FTS5 インデックス、Worker、検索ロジックを重複実装しません。
+日本語全文検索の実装は [OCR-SEARCH](https://github.com/studioddtonline/OCR-SEARCH) が所有します。MCP サーバー側は `search_ocr` ツールへの検索 API 接続、設定、認証境界だけを担当し、トークナイザー、専用 FTS5 インデックス、Worker、検索ロジックを重複実装しません。
 
 ## 1. ネイティブ拡張の導入
 
@@ -54,9 +54,9 @@ Builder は元の OCR DB を読み取り専用で開き、一貫した読み取�
 
 ## 4. MCP サーバーの再起動
 
-インデックス構築後に MCP サーバーを再起動します。`japaneseSearch.enabled` が `true` の場合に `search_ocr_japanese` が登録されます。
+インデックス構築後に MCP サーバーを再起動します。`japaneseSearch.enabled` が `true` の場合、既存の `search_ocr` が日本語 index も利用します。日本語専用の MCP ツールは登録しません。
 
-OCR-SEARCH が専用 Worker でネイティブ拡張と Vaporetto を初期化します。モデル初期化は数秒以上かかる場合があります。Worker は FIFO で検索を処理し、起動・キュー待機・実行にそれぞれ上限を設けています。Worker の起動や検索に失敗した場合、日本語検索は安全側に失敗します。日本語インデックスが利用不能でも、標準検索は利用可能なままです。
+OCR-SEARCH が専用 Worker でネイティブ拡張と Vaporetto を初期化します。モデル初期化は数秒以上かかる場合があります。Worker は FIFO で検索を処理し、起動・キュー待機・実行にそれぞれ上限を設けています。Worker の起動や tokenization に失敗した場合、日本語 index を使わず標準検索へフォールバックします。検索 API と MCP ツールは継続して利用できます。
 
 Worker の起動 deadline は 180 秒です。起動前の Worker `error`、予期しない `exit`、起動 timeout は、検索要求または `OcrSearch.ready()` の待機がある場合に限り、共通の再起動予算（指数 backoff、最大 5 回）で復旧を試みます。`ready` 到達で再試行回数をリセットします。インデックスの読み込み・検証を示す `startup-error` は決定的な失敗として再試行しません。実行 timeout や `ready` 到達後の異常終了は起動時の再試行予算を消費しません。
 
@@ -72,7 +72,7 @@ Worker の起動 deadline は 180 秒です。起動前の Worker `error`、予�
 - OCR レコードの追加や本文変更は自動でインデックスへ反映されません。新規レコードや変更後の本文を検索対象にするには再構築が必要です。
 - インデックスを置き換えた後は MCP サーバーを再起動してください。実行中の Worker は既存の SQLite 接続を保持します。
 
-日本語検索は文字単位の部分一致ではなく、Vaporetto による形態素・単語トークン検索です。1〜2文字の任意部分文字列検索が必要な場合は `search_ocr` を使用してください。標準検索と日本語検索は検索方式、ランキング、ページング仕様が異なります。
+日本語 index は Vaporetto による形態素・単語トークン検索です。`search_ocr` の各 AST term は標準 OCR index と日本語 index の双方で評価され、AND / OR / NOT は共通の AST 上で適用されます。日本語 index が無効または利用不能の場合は標準検索のみで継続します。ページングは `search_ocr` の ID 順 `nextAfterId` / `afterId` に統一されます。
 
 ## 6. 再構築
 
@@ -85,4 +85,4 @@ npm run japanese-search:index -- \
   --extension=/absolute/path/ocr-mcp-server/native/sqlite-vaporetto/libsqlite_vaporetto.so
 ```
 
-再構築後は MCP サーバーを再起動します。詳細な Worker ライフサイクル、検索入力、スナップショットの制約は [OCR-SEARCH の日本語検索ドキュメント](https://github.com/studioddtonline/OCR-SEARCH/blob/main/docs/japanese-search.md) を参照してください。
+再構築後は MCP サーバーを再起動します。詳細な Worker ライフサイクル、統合検索入力、スナップショットの制約は [OCR-SEARCH の日本語検索ドキュメント](https://github.com/studioddtonline/OCR-SEARCH/blob/main/docs/japanese-search.md) を参照してください。
