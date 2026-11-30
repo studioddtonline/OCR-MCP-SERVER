@@ -125,7 +125,6 @@ test("search_ocr passes a nested boolean query to the repository", async () => {
         receivedQuery = options.query;
         return { results: [{ id: 4, label: "Book A", fileName: "004.webp", reviewed: 0, snippet: "…宮崎監督…" }], returned: 1, offset: 0, limit: 20, nextAfterId: null };
       },
-      searchJapanese: async () => { throw new Error("unused"); },
       close: () => undefined,
     } as unknown as OcrSearch,
   });
@@ -230,7 +229,6 @@ test("search_ocr rejects a limit above configured maxLimit through the registere
     search: {
       repository: {
         search: async () => { searchCalls++; return { results: [], returned: 0, offset: 0, limit: 7, nextAfterId: null }; },
-        searchJapanese: async () => { throw new Error("unused"); },
         close: () => undefined,
       } as unknown as OcrSearch,
     },
