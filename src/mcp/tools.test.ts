@@ -60,7 +60,6 @@ test("raw exceptions from the repository become a generic message; the local pat
   }, {
     repository: {
       search: async () => raw(),
-      searchJapanese: async () => { throw new Error("unused"); },
       close: () => undefined,
     } as unknown as OcrSearch,
   });
@@ -142,7 +141,6 @@ test("search_ocr_literal is no longer advertised as a separate MCP tool", async 
     search: {
       repository: {
         search: async () => ({ results: [], returned: 0, offset: 0, limit: 20, nextAfterId: null }),
-        searchJapanese: async () => { throw new Error("unused"); },
         close: () => undefined,
       } as unknown as OcrSearch,
     },
