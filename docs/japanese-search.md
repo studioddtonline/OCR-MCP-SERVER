@@ -29,11 +29,11 @@ native/sqlite-vaporetto/libsqlite_vaporetto.so
   "enabled": true,
   "indexPath": "/absolute/path/ocr-japanese-search.sqlite",
   "extensionPath": "/absolute/path/ocr-mcp-server/native/sqlite-vaporetto/libsqlite_vaporetto.so",
-  "busyTimeoutMs": 500,
+  "busyTimeoutMs": 500
 }
 ```
 
-`indexPath` は OCR DB、OAuth DB、静的トークン DB と別ファイルにします。`enabled` は既定で `false` です。
+`indexPath` は OCR DB、OAuth DB、静的トークン DB と別ファイルにします。`enabled` は既定で `false` です。検索件数の上限は統合検索の `search.maxLimit` で設定します。旧 `japaneseSearch.maxLimit` は互換目的で読み取りますが、検索上限には使いません。
 
 ## 3. 専用インデックスの構築
 
