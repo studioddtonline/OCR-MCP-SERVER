@@ -8,8 +8,6 @@ export function createTestMcpRuntime(
   options: {
     ocrWrite?: McpRuntimeDependencies["ocrWrite"];
     search?: McpRuntimeDependencies["search"];
-    /** Compatibility helper for tests that model an unavailable Japanese index. */
-    japaneseSearch?: { unavailableReason?: string };
   } = {},
 ): McpRuntimeDependencies {
   const search: McpRuntimeDependencies["search"] = options.search ?? {};
@@ -17,7 +15,6 @@ export function createTestMcpRuntime(
     repo,
     search: {
       ...search,
-      japaneseUnavailableReason: search.japaneseUnavailableReason ?? options.japaneseSearch?.unavailableReason,
     },
     ocrWrite: options.ocrWrite ?? {},
     originalImages: new OriginalImageRepository(undefined),
