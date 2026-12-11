@@ -96,6 +96,10 @@ function createSearchOcrJsonSchema(maxLimit: number): Record<string, unknown> {
         maximum: Number.MAX_SAFE_INTEGER,
         description: "次ページを続けるレコード ID。深い offset より優先。",
       },
+      includeTotalCount: {
+        type: "boolean",
+        description: "検索条件全体に一致する総件数を取得する。省略時は true。false で COUNT クエリを省略。",
+      },
     },
     required: ["query"],
     $defs: {
@@ -153,7 +157,8 @@ export function createOcrToolSchemas(options: Pick<OcrToolOptions, "maxLimit">) 
       reviewed: z.boolean().optional().describe("true matches reviewed/protected rows (any non-zero value or NULL); false matches only reviewed=0 rows."),
       limit: z.number().int().min(1).max(options.maxLimit).optional(),
       offset: z.number().int().min(0).max(1000000).optional(),
-      afterId: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).optional().describe("Continue after this record ID; prefer this cursor over a deep offset.")
+      afterId: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).optional().describe("Continue after this record ID; prefer this cursor over a deep offset."),
+      includeTotalCount: z.boolean().optional().describe("Include the total number of matching records; defaults to true. Set false to skip the COUNT query.")
     }),
     getOcrRecord: z.object({
       id: z.number().int().positive(),
@@ -181,9 +186,9 @@ export function registerOcrTools(
   const fallback = "OCR database operation failed";
 
   server.registerTool("search_ocr", {
-    description: `Search OCR text with either a plain string or a nested AND/OR/NOT query. Each term is evaluated against the standard OCR index and, when the optional Japanese index is available, the Japanese FTS index. Both indexes participate in the same Boolean AST expression. Structured queries support arbitrary nested {type:'and'|'or', nodes:[...]} and {type:'not', node:...} expressions, with up to ${MAX_QUERY_NODES} nodes and ${MAX_QUERY_DEPTH} levels. Each term may contain at most ${MAX_QUERY_TERM_CODE_POINTS} Unicode code points, and AND/OR nodes may have at most ${MAX_QUERY_CHILDREN} children. A query must contain at least one positive term; NOT-only queries are rejected. When the Japanese index is disabled or unavailable, standard search continues without it. Terms are treated as literal values, never as raw SQL or FTS5 syntax. Optional label and reviewed filters apply to the whole expression. Results are in record-ID order and include a snippet and nextAfterId; pass nextAfterId as afterId for the next page. Use get_ocr_record for full OCR text.`,
+    description: `Search OCR text with either a plain string or a nested AND/OR/NOT query. Each term is evaluated against the standard OCR index and, when the optional Japanese index is available, the Japanese FTS index. Both indexes participate in the same Boolean AST expression. Structured queries support arbitrary nested {type:'and'|'or', nodes:[...]} and {type:'not', node:...} expressions, with up to ${MAX_QUERY_NODES} nodes and ${MAX_QUERY_DEPTH} levels. Each term may contain at most ${MAX_QUERY_TERM_CODE_POINTS} Unicode code points, and AND/OR nodes may have at most ${MAX_QUERY_CHILDREN} children. A query must contain at least one positive term; NOT-only queries are rejected. When the Japanese index is disabled or unavailable, standard search continues without it. Terms are treated as literal values, never as raw SQL or FTS5 syntax. Optional label and reviewed filters apply to the whole expression. Results are in record-ID order and include a snippet and nextAfterId; pass nextAfterId as afterId for the next page. The totalCount field reports the total number of matches across all pages (independent of offset/afterId); includeTotalCount defaults to true and can be set to false to skip the COUNT query. Use get_ocr_record for full OCR text.`,
     inputSchema: searchOcrInputSchema(schemas.searchOcr, options.maxLimit)
-  }, async ({ query, label, reviewed, limit, offset, afterId }, ctx) => guarded("ocr/search_ocr", fallback, async () => {
+  }, async ({ query, label, reviewed, limit, offset, afterId, includeTotalCount }, ctx) => guarded("ocr/search_ocr", fallback, async () => {
     if (!search) throw new ClientSafeError(searchUnavailableMessage ?? "OCR search is unavailable", { cause: new Error(searchUnavailableReason ?? "search was not initialized") });
     try {
       const result = await search.search({
@@ -191,6 +196,7 @@ export function registerOcrTools(
         limit: limit ?? options.defaultLimit,
         offset: offset ?? 0,
         afterId,
+        includeTotalCount: includeTotalCount ?? true,
       }, ctx.mcpReq.signal);
       // Preserve the MCP tool's established snake_case result contract while OCR-SEARCH
       // exposes a shared camelCase hit type for all consumers.
