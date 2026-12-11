@@ -83,10 +83,10 @@ export function bootstrap(config: AppConfig, options: BootstrapOptions = {}): Ru
       snippetLength: config.search.snippetLength,
     };
     const settings = config.japaneseSearch;
-    if (!settings?.enabled) {
-      search.unavailableReason = "Japanese search is disabled";
+    if (!settings) {
+      search.unavailableReason = "Japanese search configuration is missing";
       search.unavailableMessage = "Japanese OCR search is unavailable";
-      log("[startup] Japanese OCR search is disabled; search_ocr will return an error (standard-only fallback is prohibited)");
+      log("[startup] Japanese OCR search configuration is missing; search_ocr will return an error (standard-only fallback is prohibited)");
     } else {
       try {
         const repository = createSearch({

@@ -65,7 +65,7 @@ SQL は、それを実行する Repository / Store の近くに名前付き定�
 
 リファクタリングでは、以下を保護対象として扱います。
 
-- 設定 v1 のキーと既定設定ファイル `config/config.json`。
+- 設定 v1 のキーと既定設定ファイル `config/config.json`。未知のキーは無視して警告する。
 - エントリーポイントと npm スクリプト（特に `dist/index.js`、`dist/cli/tokens.js`、`npm run token`）。
 - HTTP パスとメソッド、ステータス、ヘッダー、エラーコード。
 - MCP ツール名、説明、入力スキーマ、`isError` と HTTP 503 の使い分け。
@@ -75,7 +75,7 @@ SQL は、それを実行する Repository / Store の近くに名前付き定�
 
 ## 現在の機能制約
 
-日本語検索 Worker は、待機中の検索要求または `OcrSearch.ready()` の呼び出しがある場合に自動復旧します。起動前の Worker `error`、予期しない `exit`、起動タイムアウトは、その待機要求を需要として同じ再起動予算を共有し、指数バックオフ（既定 250 ms から最大 8 秒）で最大 5 回まで再試行します。`ready` 到達で起動失敗カウンターをリセットし、待機中の `ready()` は resolve します。`startup-error`（インデックスの読み込み・検証などの決定的な失敗）は再試行せず、待機中の要求を失敗させます。再起動上限到達時も待機中の要求は失敗します。実行タイムアウトや `ready` 後の異常終了は起動時の再試行予算を消費せず、次の要求があれば Worker を再生成します。`OcrSearch.ready()` は日本語検索が無効なら reject し、Repository の `close()` 後も reject します。MCP は起動時に `ready()` を await しないため、HTTP サーバーの起動はモデル初期化を待ちません。検索要求時は required mode により日本語 tokenizer の応答を待ち、Worker の起動・実行障害は検索エラーとして返します。標準検索だけへのフォールバックはしません。検索要求のキュー待機期限は投入時から最大 180 秒、実行時間のタイムアウトは Worker の `started` 通知後に計測します。
+日本語検索 Worker は、待機中の検索要求または `OcrSearch.ready()` の呼び出しがある場合に自動復旧します。起動前の Worker `error`、予期しない `exit`、起動タイムアウトは、その待機要求を需要として同じ再起動予算を共有し、指数バックオフ（既定 250 ms から最大 8 秒）で最大 5 回まで再試行します。`ready` 到達で起動失敗カウンターをリセットし、待機中の `ready()` は resolve します。`startup-error`（インデックスの読み込み・検証などの決定的な失敗）は再試行せず、待機中の要求を失敗させます。再起動上限到達時も待機中の要求は失敗します。実行タイムアウトや `ready` 後の異常終了は起動時の再試行予算を消費せず、次の要求があれば Worker を再生成します。`OcrSearch.ready()` は Worker を作成できていない場合は reject し、Repository の `close()` 後も reject します。MCP は起動時に `ready()` を await しないため、HTTP サーバーの起動はモデル初期化を待ちません。検索要求時は required mode により日本語 tokenizer の応答を待ち、Worker の起動・実行障害は検索エラーとして返します。標準検索だけへのフォールバックはしません。検索要求のキュー待機期限は投入時から最大 180 秒、実行時間のタイムアウトは Worker の `started` 通知後に計測します。
 
 元画像 Worker は `src/shared/worker-host.ts` の共通ホストで生成・世代識別・ready Promise・`message` / `error` / `exit` の監視・起動タイムアウト・冪等な終了・`ref()` / `unref()` を共有します。日本語検索 Worker のライフサイクルは OCR-SEARCH が所有し、MCP はその Worker 実装に依存しません。
 

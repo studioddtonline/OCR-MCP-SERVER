@@ -52,12 +52,12 @@ export function validateConfig(input: unknown): AppConfig {
     }
   }
 
-  if (config.japaneseSearch?.enabled) {
+  if (config.japaneseSearch) {
     if (!config.japaneseSearch.indexPath) {
-      throw new Error("japaneseSearch.indexPath is required when japaneseSearch.enabled is true");
+      throw new Error("japaneseSearch.indexPath is required");
     }
     if (!config.japaneseSearch.extensionPath) {
-      throw new Error("japaneseSearch.extensionPath is required when japaneseSearch.enabled is true");
+      throw new Error("japaneseSearch.extensionPath is required");
     }
     if (!config.japaneseSearch.indexPath.startsWith("/")) {
       throw new Error("japaneseSearch.indexPath must be an absolute path");

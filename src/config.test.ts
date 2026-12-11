@@ -113,50 +113,48 @@ test("originalImages.rootPath must be an absolute path (a relative path would de
 });
 
 
-test("Japanese search is enabled by default and requires separate absolute paths", () => {
-  const defaulted = {
-    ...base,
-    auth: { mode: "none" },
-    japaneseSearch: {
-      indexPath: "/var/lib/ocr/japanese-search.sqlite",
-      extensionPath: "/opt/ocr-mcp/native/sqlite-vaporetto/libsqlite_vaporetto.so",
-    },
-  };
-  withConfig(defaulted, () => {
+test("Japanese search is required and uses separate absolute paths", () => {
+  withConfig(base, () => {
     const config = loadConfig();
-    assert.equal(config.japaneseSearch?.enabled, true);
     assert.equal(config.japaneseSearch?.busyTimeoutMs, 500);
     assert.equal(config.japaneseSearch?.maxLimit, 20);
   });
-
-  withConfig({ ...base, auth: { mode: "none" }, japaneseSearch: { enabled: false } }, () => {
-    assert.equal(loadConfig().japaneseSearch?.enabled, false, "explicit disable is retained; runtime must fail closed");
+  withConfig({ ...base, japaneseSearch: { indexPath: "/var/lib/ocr/japanese-search.sqlite" } }, () => {
+    assert.throws(() => loadConfig(), /japaneseSearch.extensionPath is required/);
   });
-
-  const enabled = {
-    ...base,
-    auth: { mode: "none" },
-    japaneseSearch: {
-      enabled: true,
-      indexPath: "/var/lib/ocr/japanese-search.sqlite",
-      extensionPath: "/opt/ocr-mcp/native/sqlite-vaporetto/libsqlite_vaporetto.so",
-    },
-  };
-  withConfig(enabled, () => {
-    const config = loadConfig();
-    assert.equal(config.japaneseSearch?.enabled, true);
-    assert.equal(config.japaneseSearch?.maxLimit, 20);
+  withConfig({ ...base, japaneseSearch: { ...base.japaneseSearch, indexPath: "relative/index.sqlite" } }, () => {
+    assert.throws(() => loadConfig(), /japaneseSearch.indexPath must be an absolute path/);
   });
-  withConfig({ ...enabled, japaneseSearch: { enabled: true } }, () => {
-    assert.throws(() => loadConfig(), /japaneseSearch\.indexPath is required/);
-  });
-  withConfig({ ...enabled, japaneseSearch: { ...enabled.japaneseSearch, indexPath: "relative/index.sqlite" } }, () => {
-    assert.throws(() => loadConfig(), /japaneseSearch\.indexPath must be an absolute path/);
-  });
-  withConfig({ ...enabled, japaneseSearch: { ...enabled.japaneseSearch, indexPath: base.database.path } }, () => {
+  withConfig({ ...base, japaneseSearch: { ...base.japaneseSearch, indexPath: base.database.path } }, () => {
     assert.throws(() => loadConfig(), /must be different from the OCR, OAuth and static-token database paths/);
   });
-  withConfig({ ...enabled, japaneseSearch: { ...enabled.japaneseSearch, extensionPath: base.database.path } }, () => {
-    assert.throws(() => loadConfig(), /japaneseSearch\.extensionPath must be different from all database paths/);
+  withConfig({ ...base, japaneseSearch: { ...base.japaneseSearch, extensionPath: base.database.path } }, () => {
+    assert.throws(() => loadConfig(), /japaneseSearch.extensionPath must be different from all database paths/);
   });
+});
+
+test("unknown configuration keys are ignored with a path-specific startup warning", () => {
+  const originalWarn = console.warn;
+  const warnings: string[] = [];
+  console.warn = (...args: unknown[]) => warnings.push(args.map(String).join(" "));
+  try {
+    withConfig({
+      ...base,
+      japaneseSearch: { ...base.japaneseSearch, enabled: false, oldOption: "legacy" },
+      obsoleteSection: { value: true },
+      server: { ...base.server, oldPortSetting: 3000 },
+    }, () => {
+      const config = loadConfig();
+      assert.equal(config.japaneseSearch?.indexPath, base.japaneseSearch.indexPath);
+      assert.equal("enabled" in (config.japaneseSearch ?? {}), false);
+    });
+  } finally {
+    console.warn = originalWarn;
+  }
+  assert.deepEqual(warnings.sort(), [
+    "[config] Unknown configuration key ignored: japaneseSearch.enabled",
+    "[config] Unknown configuration key ignored: japaneseSearch.oldOption",
+    "[config] Unknown configuration key ignored: obsoleteSection",
+    "[config] Unknown configuration key ignored: server.oldPortSetting",
+  ]);
 });

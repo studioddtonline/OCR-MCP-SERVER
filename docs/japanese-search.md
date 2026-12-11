@@ -33,7 +33,7 @@ native/sqlite-vaporetto/libsqlite_vaporetto.so
 }
 ```
 
-`indexPath` は OCR DB、OAuth DB、静的トークン DB と別ファイルにします。`enabled` は既定で `true` です。`false` にすると `search_ocr` は利用不可になり、標準検索だけで検索するフォールバックは行いません。enabled が `true` の場合、`indexPath` と `extensionPath` は設定検証で必須です。検索件数の上限は統合検索の `search.maxLimit` で設定します。旧 `japaneseSearch.maxLimit` は互換目的で読み取りますが、検索上限には使いません。
+`indexPath` は OCR DB、OAuth DB、静的トークン DB と別ファイルにします。日本語検索は常に必須であり、`indexPath` と `extensionPath` は設定検証で必須です。検索件数の上限は統合検索の `search.maxLimit` で設定します。旧 `japaneseSearch.maxLimit` は互換目的で読み取りますが、検索上限には使いません。
 
 ## 3. 専用インデックスの構築
 
@@ -53,13 +53,13 @@ Builder は元の OCR DB を読み取り専用で開き、一貫した読み取�
 
 ## 4. MCP サーバーの再起動
 
-インデックス構築後に MCP サーバーを再起動します。`japaneseSearch.enabled` が `true` の場合、既存の `search_ocr` は OCR-SEARCH の `japanese.required: true` で初期化されます。日本語専用の MCP ツールは登録しません。設定が `false`、設定された index / 拡張ファイルが利用不能、または初期化に失敗した場合もサーバー自体は起動しますが、`search_ocr` は固定のエラーを返します。
+インデックス構築後に MCP サーバーを再起動します。既存の `search_ocr` は OCR-SEARCH の `japanese.required: true` で初期化されます。日本語専用の MCP ツールは登録しません。設定された index / 拡張ファイルが利用不能、または初期化に失敗した場合もサーバー自体は起動しますが、`search_ocr` は固定のエラーを返します。
 
 OCR-SEARCH が専用 Worker でネイティブ拡張と Vaporetto を初期化します。モデル初期化は数秒以上かかる場合があります。Worker は FIFO で検索を処理し、起動・キュー待機・実行にそれぞれ上限を設けています。Worker の起動や tokenization に失敗した場合は検索要求がエラーになります。標準検索だけへのフォールバックはありません。MCP サーバーと他の OCR ツールは継続して利用できます。
 
 Worker の起動 deadline は 180 秒です。起動前の Worker `error`、予期しない `exit`、起動 timeout は、検索要求または `OcrSearch.ready()` の待機がある場合に限り、共通の再起動予算（指数 backoff、最大 5 回）で復旧を試みます。`ready` 到達で再試行回数をリセットします。インデックスの読み込み・検証を示す `startup-error` は決定的な失敗として再試行しません。実行 timeout や `ready` 到達後の異常終了は起動時の再試行予算を消費しません。
 
-`OcrSearch.ready()` は日本語 Worker が利用可能になるまで待機する API です。日本語検索が無効、または Worker を作成できていない場合は reject し、Repository の `close()` 後も reject します。MCP サーバーは起動時にこの API を await しないため、HTTP サーバーの起動はモデル初期化を待ちません。初回の日本語検索要求は、必要な場合に Worker の復旧を開始させる需要になります。
+`OcrSearch.ready()` は日本語 Worker が利用可能になるまで待機する API です。Worker を作成できていない場合は reject し、Repository の `close()` 後も reject します。MCP サーバーは起動時にこの API を await しないため、HTTP サーバーの起動はモデル初期化を待ちません。初回の日本語検索要求は、必要な場合に Worker の復旧を開始させる需要になります。
 
 ## 5. 検索仕様と鮮度
 
