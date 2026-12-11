@@ -59,7 +59,7 @@ OCR-SEARCH が専用 Worker でネイティブ拡張と Vaporetto を初期化�
 
 Worker の起動 deadline は 180 秒です。起動前の Worker `error`、予期しない `exit`、起動 timeout は、検索要求または `OcrSearch.ready()` の待機がある場合に限り、共通の再起動予算（指数 backoff、最大 5 回）で復旧を試みます。`ready` 到達で再試行回数をリセットします。インデックスの読み込み・検証を示す `startup-error` は決定的な失敗として再試行しません。実行 timeout や `ready` 到達後の異常終了は起動時の再試行予算を消費しません。
 
-`OcrSearch.ready()` は日本語 Worker が利用可能になるまで待機する API です。日本語検索を無効にしている場合は直ちに resolve し、Repository の `close()` 後は reject します。MCP サーバーは起動時にこの API を await しないため、HTTP サーバーの起動はモデル初期化を待ちません。初回の日本語検索要求は、必要な場合に Worker の復旧を開始させる需要になります。
+`OcrSearch.ready()` は日本語 Worker が利用可能になるまで待機する API です。日本語検索が無効、または Worker を作成できていない場合は reject し、Repository の `close()` 後も reject します。MCP サーバーは起動時にこの API を await しないため、HTTP サーバーの起動はモデル初期化を待ちません。初回の日本語検索要求は、必要な場合に Worker の復旧を開始させる需要になります。
 
 ## 5. 検索仕様と鮮度
 

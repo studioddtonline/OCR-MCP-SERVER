@@ -144,7 +144,7 @@ test("Japanese search is enabled by default and requires separate absolute paths
     assert.equal(config.japaneseSearch?.maxLimit, 20);
   });
   withConfig({ ...enabled, japaneseSearch: { enabled: true } }, () => {
-    assert.throws(() => loadConfig(), /japaneseSearch\\.indexPath is required/);
+    assert.throws(() => loadConfig(), /japaneseSearch\.indexPath is required/);
   });
   withConfig({ ...enabled, japaneseSearch: { ...enabled.japaneseSearch, indexPath: "relative/index.sqlite" } }, () => {
     assert.throws(() => loadConfig(), /japaneseSearch\\.indexPath must be an absolute path/);
@@ -153,6 +153,6 @@ test("Japanese search is enabled by default and requires separate absolute paths
     assert.throws(() => loadConfig(), /must be different from the OCR, OAuth and static-token database paths/);
   });
   withConfig({ ...enabled, japaneseSearch: { ...enabled.japaneseSearch, extensionPath: base.database.path } }, () => {
-    assert.throws(() => loadConfig(), /japaneseSearch\\.extensionPath must be different from all database paths/);
+    assert.throws(() => loadConfig(), /japaneseSearch\.extensionPath must be different from all database paths/);
   });
 });
