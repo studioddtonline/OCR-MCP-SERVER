@@ -27,6 +27,8 @@ export interface BootstrapOptions {
   logError?: (...args: unknown[]) => void;
   /** Override the OCR DB opener for startup-path tests. */
   openDatabase?: typeof openReadOnlyDatabase;
+  /** Override OCR-SEARCH construction for startup-policy tests. */
+  createOcrSearch?: typeof createOcrSearch;
   /** Override the writable OCR repository opener for degraded-start tests. */
   openWriteRepository?: typeof OcrWriteRepository.open;
 }
@@ -53,6 +55,7 @@ export function bootstrap(config: AppConfig, options: BootstrapOptions = {}): Ru
   const log = options.log ?? console.log;
   const logError = options.logError ?? console.error;
   const openDatabase = options.openDatabase ?? openReadOnlyDatabase;
+  const createSearch = options.createOcrSearch ?? createOcrSearch;
 
   let db: ReturnType<typeof openReadOnlyDatabase> | undefined;
   let repo: OcrRepository;
@@ -79,42 +82,30 @@ export function bootstrap(config: AppConfig, options: BootstrapOptions = {}): Ru
       maxLimit: config.search.maxLimit,
       snippetLength: config.search.snippetLength,
     };
-    if (config.japaneseSearch?.enabled) {
+    const settings = config.japaneseSearch;
+    if (!settings?.enabled) {
+      search.unavailableReason = "Japanese search is disabled";
+      search.unavailableMessage = "Japanese OCR search is unavailable";
+      log("[startup] Japanese OCR search is disabled; search_ocr will return an error (standard-only fallback is prohibited)");
+    } else {
       try {
-        const settings = config.japaneseSearch;
-        const repository = createOcrSearch({
+        const repository = createSearch({
           database: db,
           standard,
           japanese: {
             indexPath: requiredPath(settings.indexPath, "japaneseSearch.indexPath"),
             extensionPath: requiredPath(settings.extensionPath, "japaneseSearch.extensionPath"),
             busyTimeoutMs: settings.busyTimeoutMs ?? DEFAULT_JAPANESE_SEARCH_BUSY_TIMEOUT_MS,
+            required: true,
             log,
           },
         });
         search.repository = repository;
-        log(repository.japaneseEnabled
-          ? "[startup] OCR-SEARCH initialized; Japanese index and tokenizer worker enabled"
-          : "[startup] OCR-SEARCH initialized; Japanese index unavailable, standard search fallback active");
-      } catch (error) {
-        log("[startup] OCR-SEARCH with Japanese search unavailable; standard OCR search will remain available:", describeForLog(error));
-        try {
-          search.repository = createOcrSearch({ database: db, standard });
-          log("[startup] OCR-SEARCH standard search initialized");
-        } catch (standardError) {
-          search.unavailableReason = describeForLog(standardError);
-          search.unavailableMessage = "OCR search is unavailable";
-          log("[startup] OCR-SEARCH unavailable:", search.unavailableReason);
-        }
-      }
-    } else {
-      try {
-        search.repository = createOcrSearch({ database: db, standard });
-        log("[startup] OCR-SEARCH standard search initialized");
+        log("[startup] OCR-SEARCH initialized with required Japanese search; standard-only fallback is prohibited");
       } catch (error) {
         search.unavailableReason = describeForLog(error);
-        search.unavailableMessage = "OCR search is unavailable";
-        log("[startup] OCR-SEARCH unavailable:", search.unavailableReason);
+        search.unavailableMessage = "Japanese OCR search is unavailable";
+        log("[startup] required Japanese OCR search unavailable; search_ocr will return an error:", search.unavailableReason);
       }
     }
   }

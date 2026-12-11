@@ -120,26 +120,98 @@ async function toolResult(res: Response): Promise<{ isError?: boolean; text: str
   return { isError: result.isError, text: result.content.map((c) => c.text ?? "").join("\n") };
 }
 
-test("healthy start (auth none): OCR DB opens, no OAuth stores, unconfigured image storage is only logged", async () => {
+test("Japanese search disabled: server starts, other OCR tools remain available, and search_ocr fails closed", async () => {
   await withEnv(async (env) => {
-    const { base, runtime } = await env.start(env.config());
+    let factoryCalls = 0;
+    const { base, runtime } = await env.start(env.config({
+      japaneseSearch: { enabled: false, busyTimeoutMs: 500, maxLimit: 20 },
+    }), {
+      createOcrSearch: () => {
+        factoryCalls += 1;
+        throw new Error("standard-only OCR-SEARCH must not be constructed");
+      },
+    });
     await runtime.originalImagesChecked;
     assert.equal(runtime.oauth, undefined);
     assert.ok(env.logs.some((l) => l.includes("OCR database opened")));
-    assert.ok(env.logs.some((l) => l.includes("OCR-SEARCH standard search initialized")));
-    const searchEngine = runtime.search.repository;
-    assert.ok(searchEngine, "the shared search engine is initialized");
-    const directSearch = await searchEngine.search({ query: "sample" });
-    assert.deepEqual(directSearch.results.map((row) => row.id), [1, 2]);
+    assert.equal(factoryCalls, 0, "disabled Japanese search must not construct a standard-only search engine");
+    assert.equal(runtime.search.repository, undefined);
+    assert.match(runtime.search.unavailableReason ?? "", /disabled/);
+    assert.ok(env.logs.some((l) => l.includes("standard-only fallback is prohibited")));
     assert.ok(env.logs.some((l) => l.includes("original image storage unavailable") && l.includes("not configured")));
     const mcpSearch = await toolResult(await callTool(base, "search_ocr", { query: "sample" }));
-    assert.equal(mcpSearch.isError, undefined);
-    assert.deepEqual(JSON.parse(mcpSearch.text).results.map((row: { id: number }) => row.id), [1, 2]);
+    assert.equal(mcpSearch.isError, true);
+    assert.deepEqual(JSON.parse(mcpSearch.text), { error: "Japanese OCR search is unavailable" });
     const stats = await toolResult(await callTool(base, "get_ocr_stats"));
     assert.equal(stats.isError, undefined);
     assert.match(stats.text, /"total":\s*2/);
     runtime.close();
     assert.throws(() => runtime.repo.getStats(), "the OCR database is closed by close()");
+  });
+});
+
+test("bootstrap always requests OCR-SEARCH required Japanese mode when Japanese search is configured", async () => {
+  await withEnv(async (env) => {
+    let factoryCalls = 0;
+    let required: boolean | undefined;
+    let indexPath: string | undefined;
+    let extensionPath: string | undefined;
+    const fakeSearch = {
+      search: async () => ({
+        results: [{ id: 2, label: "Book A", fileName: "021.webp", reviewed: 0, snippet: "sample OCR two" }],
+        returned: 1, offset: 0, limit: 20, nextAfterId: null, totalCount: 1,
+      }),
+      close: () => undefined,
+    } as unknown as NonNullable<Runtime["search"]["repository"]>;
+    const config = env.config({
+      japaneseSearch: {
+        enabled: true,
+        indexPath: join(env.dir, "japanese.sqlite"),
+        extensionPath: join(env.dir, "libsqlite_vaporetto.so"),
+        busyTimeoutMs: 500,
+        maxLimit: 20,
+      },
+    });
+    const { base, runtime } = await env.start(config, {
+      createOcrSearch: (options) => {
+        factoryCalls += 1;
+        required = options.japanese?.required;
+        indexPath = options.japanese?.indexPath;
+        extensionPath = options.japanese?.extensionPath;
+        return fakeSearch;
+      },
+    });
+    assert.equal(factoryCalls, 1);
+    assert.equal(required, true);
+    assert.equal(indexPath, join(env.dir, "japanese.sqlite"));
+    assert.equal(extensionPath, join(env.dir, "libsqlite_vaporetto.so"));
+    assert.ok(env.logs.some((l) => l.includes("required Japanese search")));
+    const result = await toolResult(await callTool(base, "search_ocr", { query: "sample" }));
+    assert.equal(result.isError, undefined);
+    assert.equal(JSON.parse(result.text).totalCount, 1);
+    runtime.close();
+  });
+});
+
+test("required Japanese index initialization failure keeps the server up but never constructs standard-only search", async () => {
+  await withEnv(async (env) => {
+    const config = env.config({
+      japaneseSearch: {
+        enabled: true,
+        indexPath: join(env.dir, "missing-japanese.sqlite"),
+        extensionPath: join(env.dir, "missing-libsqlite_vaporetto.so"),
+        busyTimeoutMs: 500,
+        maxLimit: 20,
+      },
+    });
+    const { base, runtime } = await env.start(config);
+    assert.equal(runtime.search.repository, undefined);
+    assert.match(runtime.search.unavailableReason ?? "", /Japanese search files are unavailable/);
+    const searchResult = await toolResult(await callTool(base, "search_ocr", { query: "sample" }));
+    assert.equal(searchResult.isError, true);
+    assert.deepEqual(JSON.parse(searchResult.text), { error: "Japanese OCR search is unavailable" });
+    const stats = await toolResult(await callTool(base, "get_ocr_stats"));
+    assert.equal(stats.isError, undefined);
   });
 });
 

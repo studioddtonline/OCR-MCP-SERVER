@@ -24,6 +24,9 @@
     "snippetLength": 160
   },
   "japaneseSearch": {
-    "enabled": false
+    "enabled": true,
+    "indexPath": "/var/lib/ocr-mcp/japanese-search.sqlite",
+    "extensionPath": "/absolute/path/to/ocr-mcp-server/native/sqlite-vaporetto/libsqlite_vaporetto.so",
+    "busyTimeoutMs": 500
   }
 }

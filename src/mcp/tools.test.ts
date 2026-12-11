@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import type { AppConfig } from "../config/types.js";
 import type { OcrRepository } from "../features/ocr/repository.js";
-import { SearchQueryValidationError, type OcrSearch } from "ocr-search";
+import { SearchQueryValidationError, SearchWorkerError, type OcrSearch } from "ocr-search";
 import type { McpRuntimeDependencies } from "./dependencies.js";
 import { ClientSafeError } from "../shared/errors.js";
 import { testConfig } from "../../test/support/oauth-kit.js";
@@ -70,6 +70,33 @@ test("ClientSafeError messages pass through unchanged", async () => {
     const out = await call("list_source_labels");
     assert.equal(out.isError, true);
     assert.deepEqual(JSON.parse(out.text), { error: "OCR database is unavailable" });
+  });
+});
+
+test("search_ocr fails closed when no required Japanese search repository is available", async () => {
+  await withRepo({}, async (call) => {
+    const out = await call("search_ocr", { query: "sample" });
+    assert.equal(out.isError, true);
+    assert.deepEqual(JSON.parse(out.text), { error: "Japanese OCR search is unavailable" });
+  });
+});
+
+test("search_ocr surfaces a safe Japanese Worker failure without retrying a standard-only search", async () => {
+  let calls = 0;
+  const workerFailure = "Japanese search failed; check the server log and rebuild the index if needed.";
+  await withRepo({}, async (call) => {
+    const out = await call("search_ocr", { query: "sample" });
+    assert.equal(out.isError, true);
+    assert.deepEqual(JSON.parse(out.text), { error: workerFailure });
+    assert.equal(calls, 1);
+  }, {
+    repository: {
+      search: async () => {
+        calls += 1;
+        throw new SearchWorkerError(workerFailure);
+      },
+      close: () => undefined,
+    } as unknown as OcrSearch,
   });
 });
 

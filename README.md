@@ -1,11 +1,11 @@
 # OCR MCP Server
 
-既存の OCR SQLite データベースを MCP (Streamable HTTP) で検索・閲覧するサーバーです。既定では読み取り専用で動作し、`ocrWrite.enabled` を明示的に有効にした場合のみ、`ocr:write` 権限を持つ呼び出し元に未レビュー OCR 本文の更新を許可します。
+既存の OCR SQLite データベースを MCP (Streamable HTTP) で検索・閲覧するサーバーです。検索では日本語全文検索が必須で、日本語 index / tokenizer が利用できない場合に標準検索だけで結果を返すことはありません。既定では読み取り専用で動作し、`ocrWrite.enabled` を明示的に有効にした場合のみ、`ocr:write` 権限を持つ呼び出し元に未レビュー OCR 本文の更新を許可します。
 
 ## 必要な環境
 
 - Node.js 24.0.0 以降（Node 22 のサポートは終了。CI では Node 24.x / 26.x を検証）。SQLite FTS5 が利用できるビルドが必要です。
-- 既存 OCR データベースへの読み取りアクセス。書き込みはデフォルト無効で、明示的な有効化と `ocr:write` スコープが必要。
+- 既存 OCR データベースへの読み取りアクセス。日本語検索用の専用 index と sqlite-vaporetto ネイティブ拡張も必要です。書き込みはデフォルト無効で、明示的な有効化と `ocr:write` スコープが必要。
 - 外部クライアントから接続する場合は、公開 HTTPS と MCP サーバーへの reverse proxy。
 
 ## クイックスタート（OAuth モードを推奨）
@@ -16,7 +16,7 @@
    cp config/config.oauth.example.json config/config.json
    ```
 
-2. `config/config.json` の `database.path`、`server.publicBaseUrl`、必要に応じて `server.allowedHosts` と `originalImages.rootPath` を実環境に合わせます。OAuth DB と静的トークン DB の保存先は、サーバー実行ユーザーがアクセスできるようにしてください。3つの DB パスは別々のファイルである必要があります。
+2. `config/config.json` の `database.path`、`server.publicBaseUrl`、`japaneseSearch.indexPath`、`japaneseSearch.extensionPath`、必要に応じて `server.allowedHosts` と `originalImages.rootPath` を実環境に合わせます。日本語検索は必須です。index とネイティブ拡張が使えない場合、サーバー自体は起動しても `search_ocr` はエラーになり、標準検索だけにはフォールバックしません。OAuth DB と静的トークン DB の保存先は、サーバー実行ユーザーがアクセスできるようにしてください。3つの認証・OCR DB パスは別々のファイルである必要があります。日本語検索の導入・index 構築は [日本語全文検索](docs/japanese-search.md) に従ってください。
 3. 依存関係をインストールし、ビルドとテストを実行します。OCR-SEARCH は GitHub Release の tarball に固定されており、`.npmrc` の `allow-remote=root` は npm 12 の remote dependency 制限に対応する設定です。
 
    ```bash
@@ -54,7 +54,7 @@
 | [セキュリティ](docs/security.md) | トークン管理、認証境界、ログ、ネットワーク上の注意 |
 | [トラブルシューティング](docs/troubleshooting.md) | 401 / 429 / 503、FTS5、DB、Caddy、OAuth の障害対応 |
 | [開発者向け情報](docs/development.md) | ソース構成、アーキテクチャ、型検査・ビルド・テスト |
-| [日本語全文検索](docs/japanese-search.md) | sqlite-vaporetto の導入、専用インデックス構築、`search_ocr` との統合 |
+| [日本語全文検索](docs/japanese-search.md) | 必須の日本語検索、sqlite-vaporetto の導入、専用インデックス構築、障害時の動作 |
 
 ## 認証について
 

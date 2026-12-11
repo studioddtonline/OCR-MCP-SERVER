@@ -109,12 +109,24 @@ test("originalImages.rootPath must be an absolute path (a relative path would de
 });
 
 
-test("Japanese search is disabled by default and requires separate absolute paths when enabled", () => {
-  withConfig({ ...base, auth: { mode: "none" } }, () => {
+test("Japanese search is enabled by default and requires separate absolute paths", () => {
+  const defaulted = {
+    ...base,
+    auth: { mode: "none" },
+    japaneseSearch: {
+      indexPath: "/var/lib/ocr/japanese-search.sqlite",
+      extensionPath: "/opt/ocr-mcp/native/sqlite-vaporetto/libsqlite_vaporetto.so",
+    },
+  };
+  withConfig(defaulted, () => {
     const config = loadConfig();
-    assert.equal(config.japaneseSearch?.enabled, false);
+    assert.equal(config.japaneseSearch?.enabled, true);
     assert.equal(config.japaneseSearch?.busyTimeoutMs, 500);
     assert.equal(config.japaneseSearch?.maxLimit, 20);
+  });
+
+  withConfig({ ...base, auth: { mode: "none" }, japaneseSearch: { enabled: false } }, () => {
+    assert.equal(loadConfig().japaneseSearch?.enabled, false, "explicit disable is retained; runtime must fail closed");
   });
 
   const enabled = {
@@ -131,13 +143,16 @@ test("Japanese search is disabled by default and requires separate absolute path
     assert.equal(config.japaneseSearch?.enabled, true);
     assert.equal(config.japaneseSearch?.maxLimit, 20);
   });
+  withConfig({ ...enabled, japaneseSearch: { enabled: true } }, () => {
+    assert.throws(() => loadConfig(), /japaneseSearch\\.indexPath is required/);
+  });
   withConfig({ ...enabled, japaneseSearch: { ...enabled.japaneseSearch, indexPath: "relative/index.sqlite" } }, () => {
-    assert.throws(() => loadConfig(), /japaneseSearch\.indexPath must be an absolute path/);
+    assert.throws(() => loadConfig(), /japaneseSearch\\.indexPath must be an absolute path/);
   });
   withConfig({ ...enabled, japaneseSearch: { ...enabled.japaneseSearch, indexPath: base.database.path } }, () => {
     assert.throws(() => loadConfig(), /must be different from the OCR, OAuth and static-token database paths/);
   });
   withConfig({ ...enabled, japaneseSearch: { ...enabled.japaneseSearch, extensionPath: base.database.path } }, () => {
-    assert.throws(() => loadConfig(), /japaneseSearch\.extensionPath must be different from all database paths/);
+    assert.throws(() => loadConfig(), /japaneseSearch\\.extensionPath must be different from all database paths/);
   });
 });
