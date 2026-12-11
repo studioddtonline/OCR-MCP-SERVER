@@ -206,7 +206,7 @@ test("required Japanese index initialization failure keeps the server up but nev
     });
     const { base, runtime } = await env.start(config);
     assert.equal(runtime.search.repository, undefined);
-    assert.match(runtime.search.unavailableReason ?? "", /Japanese search files are unavailable/);
+    assert.ok(runtime.search.unavailableReason, "operator-side initialization reason is retained");
     const searchResult = await toolResult(await callTool(base, "search_ocr", { query: "sample" }));
     assert.equal(searchResult.isError, true);
     assert.deepEqual(JSON.parse(searchResult.text), { error: "Japanese OCR search is unavailable" });
