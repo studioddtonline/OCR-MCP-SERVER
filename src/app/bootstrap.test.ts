@@ -381,6 +381,11 @@ test("config file -> loadConfig -> bootstrap -> server: the whole startup path w
       oauth: { databasePath: join(env.dir, "oauth.sqlite") },
       staticTokens: { databasePath: join(env.dir, "tokens.sqlite") },
       database: { path: join(env.dir, "ocr.sqlite") },
+      japaneseSearch: {
+        enabled: true,
+        indexPath: join(env.dir, "japanese.sqlite"),
+        extensionPath: join(env.dir, "libsqlite_vaporetto.so"),
+      },
     }));
     const previous = process.env.MCP_CONFIG_PATH;
     process.env.MCP_CONFIG_PATH = configPath;

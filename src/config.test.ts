@@ -23,6 +23,10 @@ function withConfig(config: unknown, run: () => void) {
 const base = {
   server: { host: "127.0.0.1", port: 3001, publicBaseUrl: "https://ddns.s13e.net", mcpPath: "/mcp" },
   database: { path: "/tmp/ocr.sqlite" },
+  japaneseSearch: {
+    indexPath: "/tmp/ocr-japanese-search.sqlite",
+    extensionPath: "/opt/ocr-mcp/native/sqlite-vaporetto/libsqlite_vaporetto.so",
+  },
   search: {}
 };
 
@@ -147,7 +151,7 @@ test("Japanese search is enabled by default and requires separate absolute paths
     assert.throws(() => loadConfig(), /japaneseSearch\.indexPath is required/);
   });
   withConfig({ ...enabled, japaneseSearch: { ...enabled.japaneseSearch, indexPath: "relative/index.sqlite" } }, () => {
-    assert.throws(() => loadConfig(), /japaneseSearch\\.indexPath must be an absolute path/);
+    assert.throws(() => loadConfig(), /japaneseSearch\.indexPath must be an absolute path/);
   });
   withConfig({ ...enabled, japaneseSearch: { ...enabled.japaneseSearch, indexPath: base.database.path } }, () => {
     assert.throws(() => loadConfig(), /must be different from the OCR, OAuth and static-token database paths/);
