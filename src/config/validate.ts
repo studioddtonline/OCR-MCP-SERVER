@@ -28,6 +28,30 @@ export function validateConfig(input: unknown): AppConfig {
   if (config.originalImages && !config.originalImages.rootPath.startsWith("/")) {
     throw new Error("originalImages.rootPath must be an absolute path");
   }
+  if (config.auth.mode === "oauth") {
+    if (!config.oauth) throw new Error("oauth.databasePath is required when auth.mode is \"oauth\"");
+    if (!config.oauth.databasePath.startsWith("/")) {
+      throw new Error("oauth.databasePath must be an absolute path");
+    }
+    if (!config.server.publicBaseUrl) {
+      throw new Error("server.publicBaseUrl is required when auth.mode is \"oauth\"");
+    }
+    if (!config.staticTokens) {
+      throw new Error("staticTokens.databasePath is required when auth.mode is \"oauth\" (consent-screen login tokens are stored there)");
+    }
+    if (!config.staticTokens.databasePath.startsWith("/")) {
+      throw new Error("staticTokens.databasePath must be an absolute path");
+    }
+    const distinct = new Set([
+      config.database.path,
+      config.oauth.databasePath,
+      config.staticTokens.databasePath
+    ].map((path) => resolve(path)));
+    if (distinct.size !== 3) {
+      throw new Error("database.path, oauth.databasePath and staticTokens.databasePath must be three different files");
+    }
+  }
+
   if (config.japaneseSearch?.enabled) {
     if (!config.japaneseSearch.indexPath) {
       throw new Error("japaneseSearch.indexPath is required when japaneseSearch.enabled is true");
@@ -58,30 +82,6 @@ export function validateConfig(input: unknown): AppConfig {
   }
   if (config.ocrWrite?.enabled && config.auth.mode !== "oauth") {
     throw new Error("ocrWrite.enabled requires auth.mode to be \"oauth\"");
-  }
-
-  if (config.auth.mode === "oauth") {
-    if (!config.oauth) throw new Error("oauth.databasePath is required when auth.mode is \"oauth\"");
-    if (!config.oauth.databasePath.startsWith("/")) {
-      throw new Error("oauth.databasePath must be an absolute path");
-    }
-    if (!config.server.publicBaseUrl) {
-      throw new Error("server.publicBaseUrl is required when auth.mode is \"oauth\"");
-    }
-    if (!config.staticTokens) {
-      throw new Error("staticTokens.databasePath is required when auth.mode is \"oauth\" (consent-screen login tokens are stored there)");
-    }
-    if (!config.staticTokens.databasePath.startsWith("/")) {
-      throw new Error("staticTokens.databasePath must be an absolute path");
-    }
-    const distinct = new Set([
-      config.database.path,
-      config.oauth.databasePath,
-      config.staticTokens.databasePath
-    ].map((path) => resolve(path)));
-    if (distinct.size !== 3) {
-      throw new Error("database.path, oauth.databasePath and staticTokens.databasePath must be three different files");
-    }
   }
 
   const publicBase = config.server.publicBaseUrl ? new URL(config.server.publicBaseUrl) : undefined;
