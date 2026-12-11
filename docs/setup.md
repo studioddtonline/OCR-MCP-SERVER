@@ -43,9 +43,8 @@ cp config/config.example.json config/config.json
 | `search.defaultLimit` | 検索結果の既定件数 |
 | `search.maxLimit` | 検索結果件数の上限 |
 | `search.snippetLength` | 検索スニペットの長さ |
-| `japaneseSearch.enabled` | 日本語検索。既定 `true`。`false` の場合 `search_ocr` は利用不可（標準検索へのフォールバックなし） |
 | `japaneseSearch.indexPath` | OCR DB とは別ファイルの日本語検索 index の絶対パス（必須） |
-| `japaneseSearch.extensionPath` | sqlite-vaporetto ネイティブ拡張 `libsqlite_vaporetto.so` の絶対パス（enabled 時は必須） |
+| `japaneseSearch.extensionPath` | sqlite-vaporetto ネイティブ拡張 `libsqlite_vaporetto.so` の絶対パス（必須） |
 | `japaneseSearch.busyTimeoutMs` | 日本語検索 index の SQLite busy timeout（既定 500 ms） |
 | `oauth.databasePath` | OAuth のクライアント・認可コード・トークン DB |
 | `oauth.allowedRedirectUris` | OAuth クライアントが使用できるリダイレクト URI の許可リスト |
@@ -58,7 +57,9 @@ cp config/config.example.json config/config.json
 
 ### 日本語検索（必須）
 
-日本語検索は常に必須です。`indexPath` と `extensionPath` は必須です。パス項目が設定されていない場合は設定検証で起動前にエラーとなります。設定した index / 拡張ファイルが存在しない、読めない、または Worker が初期化できない場合は、サーバーは起動を継続しますが `search_ocr` は MCP のツールエラーを返します。標準検索だけで結果を返すフォールバックは行いません。\n\n設定ファイルに現在のスキーマに存在しないキーがある場合、そのキーは無視され、起動時に `[config] Unknown configuration key ignored: <path>` の警告が出ます。設定項目の削除・改名後に古いキーが残っていないか、この警告で確認できます。導入と index 構築は [日本語全文検索](japanese-search.md) を参照してください。
+日本語検索は常に必須です。`indexPath` と `extensionPath` は必須です。パス項目が設定されていない場合は設定検証で起動前にエラーとなります。設定した index / 拡張ファイルが存在しない、読めない、または Worker が初期化できない場合は、サーバーは起動を継続しますが `search_ocr` は MCP のツールエラーを返します。標準検索だけで結果を返すフォールバックは行いません。
+
+設定ファイルに現在のスキーマに存在しないキーがある場合、そのキーは無視され、起動時に `[config] Unknown configuration key ignored: <path>` の警告が出ます。設定項目の削除・改名後に古いキーが残っていないか、この警告で確認できます。導入と index 構築は [日本語全文検索](japanese-search.md) を参照してください。
 
 `config/config.oauth.example.json` にあるドメイン、リダイレクト URI、保存パスは例です。利用するクライアントと実環境に合わせて確認してください。DB 保存先ディレクトリは、サーバー実行ユーザーがアクセスでき、他のユーザーから不用意に読めない権限にします。
 

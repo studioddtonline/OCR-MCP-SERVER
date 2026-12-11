@@ -26,7 +26,6 @@ native/sqlite-vaporetto/libsqlite_vaporetto.so
 
 ```json
 "japaneseSearch": {
-  "enabled": true,
   "indexPath": "/absolute/path/ocr-japanese-search.sqlite",
   "extensionPath": "/absolute/path/ocr-mcp-server/native/sqlite-vaporetto/libsqlite_vaporetto.so",
   "busyTimeoutMs": 500

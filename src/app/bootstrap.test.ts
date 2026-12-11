@@ -141,7 +141,7 @@ test("missing Japanese search config keeps the server up but search_ocr fails cl
     assert.deepEqual(JSON.parse(mcpSearch.text), { error: "Japanese OCR search is unavailable" });
     const stats = await toolResult(await callTool(base, "get_ocr_stats"));
     assert.equal(stats.isError, undefined);
-    assert.match(stats.text, /"total":\\s*2/);
+    assert.match(stats.text, /"total":\s*2/);
     runtime.close();
   });
 });

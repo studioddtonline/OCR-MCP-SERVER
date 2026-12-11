@@ -55,9 +55,10 @@ OCR DB または元画像ストレージの障害では、通常 HTTP 接続全�
 
 ### `search_ocr` が `Japanese OCR search is unavailable` または Worker エラーを返す
 
-日本語検索は必須です。標準検索だけで代替する動作はありません。次を確認してください。\n\n設定ファイルに古い `japaneseSearch.enabled` などの未知のキーが残っている場合は、起動ログの `[config] Unknown configuration key ignored: <path>` 警告を確認し、不要なキーを削除してください。
+日本語検索は必須です。標準検索だけで代替する動作はありません。次を確認してください。
 
-- `config/config.json` の `japaneseSearch.enabled` が `true` であること。
+設定ファイルに古い `japaneseSearch.enabled` などの未知のキーが残っている場合は、起動ログの `[config] Unknown configuration key ignored: <path>` 警告を確認し、不要なキーを削除してください。
+
 - `japaneseSearch.indexPath` が存在する日本語 index の絶対パスであること。OCR DB と認証 DB とは別ファイルにします。
 - `japaneseSearch.extensionPath` が読み取り可能な `libsqlite_vaporetto.so` の絶対パスであること。
 - ネイティブ拡張を `npm run japanese-search:install` で導入し、`npm run japanese-search:check` が成功すること。

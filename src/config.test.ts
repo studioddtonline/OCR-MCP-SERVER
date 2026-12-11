@@ -114,21 +114,21 @@ test("originalImages.rootPath must be an absolute path (a relative path would de
 
 
 test("Japanese search is required and uses separate absolute paths", () => {
-  withConfig(base, () => {
+  withConfig({ ...base, auth: { mode: "none" } }, () => {
     const config = loadConfig();
     assert.equal(config.japaneseSearch?.busyTimeoutMs, 500);
     assert.equal(config.japaneseSearch?.maxLimit, 20);
   });
-  withConfig({ ...base, japaneseSearch: { indexPath: "/var/lib/ocr/japanese-search.sqlite" } }, () => {
+  withConfig({ ...base, auth: { mode: "none" }, japaneseSearch: { indexPath: "/var/lib/ocr/japanese-search.sqlite" } }, () => {
     assert.throws(() => loadConfig(), /japaneseSearch.extensionPath is required/);
   });
-  withConfig({ ...base, japaneseSearch: { ...base.japaneseSearch, indexPath: "relative/index.sqlite" } }, () => {
+  withConfig({ ...base, auth: { mode: "none" }, japaneseSearch: { ...base.japaneseSearch, indexPath: "relative/index.sqlite" } }, () => {
     assert.throws(() => loadConfig(), /japaneseSearch.indexPath must be an absolute path/);
   });
   withConfig({ ...base, japaneseSearch: { ...base.japaneseSearch, indexPath: base.database.path } }, () => {
     assert.throws(() => loadConfig(), /must be different from the OCR, OAuth and static-token database paths/);
   });
-  withConfig({ ...base, japaneseSearch: { ...base.japaneseSearch, extensionPath: base.database.path } }, () => {
+  withConfig({ ...base, auth: { mode: "none" }, japaneseSearch: { ...base.japaneseSearch, extensionPath: base.database.path } }, () => {
     assert.throws(() => loadConfig(), /japaneseSearch.extensionPath must be different from all database paths/);
   });
 });
@@ -140,6 +140,7 @@ test("unknown configuration keys are ignored with a path-specific startup warnin
   try {
     withConfig({
       ...base,
+      auth: { mode: "none" },
       japaneseSearch: { ...base.japaneseSearch, enabled: false, oldOption: "legacy" },
       obsoleteSection: { value: true },
       server: { ...base.server, oldPortSetting: 3000 },
