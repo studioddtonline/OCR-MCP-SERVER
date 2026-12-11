@@ -125,7 +125,7 @@ test("Japanese search is required and uses separate absolute paths", () => {
   withConfig({ ...base, auth: { mode: "none" }, japaneseSearch: { ...base.japaneseSearch, indexPath: "relative/index.sqlite" } }, () => {
     assert.throws(() => loadConfig(), /japaneseSearch.indexPath must be an absolute path/);
   });
-  withConfig({ ...base, japaneseSearch: { ...base.japaneseSearch, indexPath: base.database.path } }, () => {
+  withConfig({ ...base, auth: { mode: "none" }, japaneseSearch: { ...base.japaneseSearch, indexPath: base.database.path } }, () => {
     assert.throws(() => loadConfig(), /must be different from the OCR, OAuth and static-token database paths/);
   });
   withConfig({ ...base, auth: { mode: "none" }, japaneseSearch: { ...base.japaneseSearch, extensionPath: base.database.path } }, () => {
