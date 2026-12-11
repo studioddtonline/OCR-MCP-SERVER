@@ -117,13 +117,35 @@ test("search_ocr passes a nested boolean query to the repository", async () => {
     ] };
     const out = await call("search_ocr", { query });
     assert.equal(out.isError, undefined);
-    assert.deepEqual(JSON.parse(out.text), { results: [{ id: 4, file_path: "Book A", file_name: "004.webp", reviewed: 0, snippet: "…宮崎監督…" }], returned: 1, offset: 0, limit: 20, nextAfterId: null });
+    assert.deepEqual(JSON.parse(out.text), { results: [{ id: 4, file_path: "Book A", file_name: "004.webp", reviewed: 0, snippet: "…宮崎監督…" }], returned: 1, offset: 0, limit: 20, nextAfterId: null, totalCount: 42 });
     assert.deepEqual(receivedQuery, query);
   }, {
     repository: {
-      search: async (options: { query: unknown }) => {
+      search: async (options: { query: unknown; includeTotalCount?: boolean }) => {
         receivedQuery = options.query;
-        return { results: [{ id: 4, label: "Book A", fileName: "004.webp", reviewed: 0, snippet: "…宮崎監督…" }], returned: 1, offset: 0, limit: 20, nextAfterId: null };
+        assert.equal(options.includeTotalCount, true, "totalCount is enabled by default");
+        return { results: [{ id: 4, label: "Book A", fileName: "004.webp", reviewed: 0, snippet: "…宮崎監督…" }], returned: 1, offset: 0, limit: 20, nextAfterId: null, totalCount: 42 };
+      },
+      close: () => undefined,
+    } as unknown as OcrSearch,
+  });
+});
+
+
+test("search_ocr can skip totalCount when includeTotalCount is false", async () => {
+  let receivedIncludeTotalCount: boolean | undefined;
+  await withRepo({}, async (call) => {
+    const out = await call("search_ocr", { query: "sample", includeTotalCount: false });
+    assert.equal(out.isError, undefined);
+    assert.deepEqual(JSON.parse(out.text), {
+      results: [], returned: 0, offset: 0, limit: 20, nextAfterId: null,
+    });
+    assert.equal(receivedIncludeTotalCount, false);
+  }, {
+    repository: {
+      search: async (options: { includeTotalCount?: boolean }) => {
+        receivedIncludeTotalCount = options.includeTotalCount;
+        return { results: [], returned: 0, offset: 0, limit: 20, nextAfterId: null };
       },
       close: () => undefined,
     } as unknown as OcrSearch,
@@ -165,6 +187,7 @@ test("search_ocr_literal is no longer advertised as a separate MCP tool", async 
     assert.ok(searchSchema, "search_ocr must advertise its input schema");
     const properties = searchSchema.properties as Record<string, Record<string, unknown>>;
     const querySchema = properties.query;
+    assert.deepEqual(properties.includeTotalCount, { type: "boolean", description: "検索条件全体に一致する総件数を取得する。省略時は true。false で COUNT クエリを省略。" });
     assert.ok(Array.isArray(querySchema?.oneOf), "query must advertise both literal and AST forms");
     assert.deepEqual((querySchema.oneOf as Array<Record<string, unknown>>)[1], { $ref: "#/$defs/QueryNode" });
 
