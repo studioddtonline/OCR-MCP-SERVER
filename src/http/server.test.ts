@@ -208,7 +208,7 @@ test("OAuth token endpoint still receives a normal-size POST body", async () => 
 test("auth.mode none retains the MCP POST body cap", async () => {
   const db = createOcrFixtureDatabase(":memory:", []);
   const config = { ...testConfig, auth: { mode: "none" as const } };
-  const server: Server = startHttpServer(config, createMcpHttpHandler(createTestMcpRuntime(new OcrRepository(db)), config));
+  const server: Server = await startHttpServer(config, createMcpHttpHandler(createTestMcpRuntime(new OcrRepository(db)), config));
   const { port } = await waitForTestServer(server);
   try {
     const tooLarge = await chunkedPost(port, "/mcp", MCP_HEADERS, OVERSIZE);
@@ -246,7 +246,7 @@ test("a POST with an unsupported MCP method closes the connection before reading
 test("OAuth database startup failure keeps HTTP service up and returns 503 for stateful requests", async () => {
   const dir = createTempDir("server-unavailable-test-");
   const db = createOcrFixtureDatabase(":memory:", []);
-  const server: Server = startHttpServer(testConfig, createMcpHttpHandler(createTestMcpRuntime(new OcrRepository(db)), testConfig), { status: "unavailable", unavailableReason: "permission denied" });
+  const server: Server = await startHttpServer(testConfig, createMcpHttpHandler(createTestMcpRuntime(new OcrRepository(db)), testConfig), { status: "unavailable", unavailableReason: "permission denied" });
   const { port, base } = await waitForTestServer(server);
   try {
     assert.equal((await fetch(`${base}/.well-known/oauth-authorization-server`, { headers: { host: "ddns.s13e.net" } })).status, 200);
@@ -265,7 +265,7 @@ test("OAuth database startup failure keeps HTTP service up and returns 503 for s
 
 // TODO: Decide separately whether runtime failures during token verification should become 503.
 // This test intentionally records the currently observed behavior (HTTP 500) and does not
-// change production code. `startHttpServer()` has a catch around `authGate(request)` that
+// change production code. `await startHttpServer()` has a catch around `authGate(request)` that
 // would return 503 with `Retry-After: 60` if the gate threw. However, in this scenario the
 // MCP SDK's `requireBearerAuth()` path converts the verifier exception into an HTTP 500
 // Response instead of rethrowing it. Therefore `authGate(request)` resolves to a Response,
@@ -282,7 +282,7 @@ test("MCP token verification runtime errors currently return 500", async () => {
   const store = new OAuthStore(join(dir, "oauth.sqlite"));
   const tokens = new TokenStore(join(dir, "tokens.sqlite"));
   const apiToken = tokens.create({ name: "runtime-error", purpose: "api" }).token;
-  const server: Server = startHttpServer(testConfig, createMcpHttpHandler(createTestMcpRuntime(new OcrRepository(db)), testConfig), { status: "ready", store, tokens });
+  const server: Server = await startHttpServer(testConfig, createMcpHttpHandler(createTestMcpRuntime(new OcrRepository(db)), testConfig), { status: "ready", store, tokens });
   const { base } = await waitForTestServer(server);
   let tokensClosed = false;
   try {
@@ -311,7 +311,7 @@ test("startHttpServer rejects EADDRINUSE instead of returning a falsely started 
   const fixture = createOcrFixtureDatabase(":memory:", []);
   try {
     await assert.rejects(
-      startHttpServer(config, createMcpHttpHandler(createTestMcpRuntime(new OcrRepository(fixture)), config)),
+      await startHttpServer(config, createMcpHttpHandler(createTestMcpRuntime(new OcrRepository(fixture)), config)),
       (error: NodeJS.ErrnoException) => error.code === "EADDRINUSE",
     );
   } finally {

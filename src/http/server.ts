@@ -102,7 +102,7 @@ const TEXT_PLAIN = { "content-type": "text/plain; charset=utf-8" } as const;
 
 
 /** Node HTTP transport and host/path/method routing; MCP composition and auth wiring live elsewhere. */
-export async function startHttpServer(config: HttpServerConfig, mcpHandler: McpHttpHandler, oauth?: OAuthOptions): Promise<import("node:http").Server> {
+export function startHttpServer(config: HttpServerConfig, mcpHandler: McpHttpHandler, oauth?: OAuthOptions) {
   const authGateway = createHttpAuthGateway(config, oauth);
   const { authRequired, authGate, oauthHandler, protectedResourceMetadataUrl, advertisedScopes } = authGateway;
   const allowedHosts = new Set(config.server.allowedHosts.map((h) => h.toLowerCase()));
@@ -189,18 +189,6 @@ export async function startHttpServer(config: HttpServerConfig, mcpHandler: McpH
   const server = createNodeServer((req, res) => {
     void nodeHandler(req, res);
   });
-  await new Promise<void>((resolve, reject) => {
-    const onListening = () => {
-      server.off("error", onError);
-      resolve();
-    };
-    const onError = (error: Error) => {
-      server.off("listening", onListening);
-      reject(error);
-    };
-    server.once("listening", onListening);
-    server.once("error", onError);
-    server.listen(config.server.port, config.server.host);
-  });
+  server.listen(config.server.port, config.server.host);
   return server;
 }

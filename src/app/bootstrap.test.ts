@@ -84,7 +84,7 @@ async function withEnv(run: (env: Env) => Promise<void>) {
     }),
     async start(config, bootstrapOptions = {}) {
       const runtime = bootstrap(config, { ...bootstrapOptions, log, logError: log });
-      const server = await startHttpServer(config, createMcpHttpHandler({ ...runtime, ocrWrite: { ...runtime.ocrWrite, log } }, config), runtime.oauth);
+      const server = startHttpServer(config, createMcpHttpHandler({ ...runtime, ocrWrite: { ...runtime.ocrWrite, log } }, config), runtime.oauth);
       const { base } = await waitForTestServer(server);
       const stop = async () => {
         await closeTestServer(server);
