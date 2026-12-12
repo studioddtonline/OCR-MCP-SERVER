@@ -311,7 +311,7 @@ test("startHttpServer rejects EADDRINUSE instead of returning a falsely started 
   const fixture = createOcrFixtureDatabase(":memory:", []);
   try {
     await assert.rejects(
-      await startHttpServer(config, createMcpHttpHandler(createTestMcpRuntime(new OcrRepository(fixture)), config)),
+      startHttpServer(config, createMcpHttpHandler(createTestMcpRuntime(new OcrRepository(fixture)), config)),
       (error: NodeJS.ErrnoException) => error.code === "EADDRINUSE",
     );
   } finally {
