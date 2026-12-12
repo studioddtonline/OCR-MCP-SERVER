@@ -6,7 +6,7 @@
 
 - Node.js **24.0.0 以降**（Node 22 はサポート対象外。CI では Node 24.x / 26.x を検証）。OCR 検索は SQLite FTS5 を必要とします。Node.js の `node:sqlite` はそれ以前でも存在する場合がありますが、FTS5 が利用できなければ OCR DB は使用不可になります。
 - npm と、このリポジトリの `package-lock.json`。
-- OCR-SEARCH v0.1.0。GitHub Release の tarball を直接依存に固定しています。npm 12 では `.npmrc` の `allow-remote=root` が remote dependency の許可に使われます。
+- OCR-SEARCH v0.8.0。GitHub Release の tarball を直接依存に固定しています。日本語検索に対応する sqlite-vaporetto ネイティブ拡張と専用 index が必要です。npm 12 では `.npmrc` の `allow-remote=root` が remote dependency の許可に使われます。
 - 既存 OCR SQLite DB。通常は読み取り専用で開きます。OCR 書き込み機能を明示的に有効化すると、同じ DB に書き込み用の別接続を開きます。
 - 画像ツールを使う場合は、元画像を格納したディレクトリへのアクセス。
 
@@ -43,6 +43,9 @@ cp config/config.example.json config/config.json
 | `search.defaultLimit` | 検索結果の既定件数 |
 | `search.maxLimit` | 検索結果件数の上限 |
 | `search.snippetLength` | 検索スニペットの長さ |
+| `japaneseSearch.indexPath` | OCR DB とは別ファイルの日本語検索 index の絶対パス（必須） |
+| `japaneseSearch.extensionPath` | sqlite-vaporetto ネイティブ拡張 `libsqlite_vaporetto.so` の絶対パス（必須） |
+| `japaneseSearch.busyTimeoutMs` | 日本語検索 index の SQLite busy timeout（既定 500 ms） |
 | `oauth.databasePath` | OAuth のクライアント・認可コード・トークン DB |
 | `oauth.allowedRedirectUris` | OAuth クライアントが使用できるリダイレクト URI の許可リスト |
 | `oauth.cimdAllowedHosts` | CIMD メタデータ取得先として許可するホスト名 |
@@ -51,6 +54,12 @@ cp config/config.example.json config/config.json
 `auth.mode: "oauth"` の場合、`oauth.databasePath`、`staticTokens.databasePath` と `database.path` は別々のファイルである必要があります。OAuth モードでは `server.publicBaseUrl` も必須です。OAuth・静的トークン DB の SQLite busy timeout も 500 ms とし、長時間の同期ロック待ちを避けます。
 
 `publicBaseUrl` は HTTPS の origin（例: `https://ddns.s13e.net`）であり、パス、クエリ、認証情報は付けません。
+
+### 日本語検索（必須）
+
+日本語検索は常に必須です。`indexPath` と `extensionPath` は必須です。パス項目が設定されていない場合は設定検証で起動前にエラーとなります。設定した index / 拡張ファイルが存在しない、読めない、または Worker が初期化できない場合は、サーバーは起動を継続しますが `search_ocr` は MCP のツールエラーを返します。標準検索だけで結果を返すフォールバックは行いません。
+
+設定ファイルに現在のスキーマに存在しないキーがある場合、そのキーは無視され、起動時に `[config] Unknown configuration key ignored: <path>` の警告が出ます。設定項目の削除・改名後に古いキーが残っていないか、この警告で確認できます。導入と index 構築は [日本語全文検索](japanese-search.md) を参照してください。
 
 `config/config.oauth.example.json` にあるドメイン、リダイレクト URI、保存パスは例です。利用するクライアントと実環境に合わせて確認してください。DB 保存先ディレクトリは、サーバー実行ユーザーがアクセスでき、他のユーザーから不用意に読めない権限にします。
 

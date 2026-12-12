@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
 import { MAX_QUERY_CHILDREN, MAX_QUERY_TERM_CODE_POINTS } from "../features/ocr/query.js";
-import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import type { AppConfig } from "../config/types.js";
 import type { OcrRepository } from "../features/ocr/repository.js";
-import { SearchQueryValidationError, type OcrSearch } from "ocr-search";
+import { SearchQueryValidationError, SearchWorkerError, type OcrSearch } from "ocr-search";
 import type { McpRuntimeDependencies } from "./dependencies.js";
 import { ClientSafeError } from "../shared/errors.js";
 import { testConfig } from "../../test/support/oauth-kit.js";
@@ -29,8 +28,7 @@ async function withRepo(
   const runtime = createTestMcpRuntime(repo as unknown as OcrRepository, {
     search,
   });
-  const server = startHttpServer(config, createMcpHttpHandler(runtime, config));
-  await once(server, "listening");
+  const server = await startHttpServer(config, createMcpHttpHandler(runtime, config));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp`;
   try {
     await run(async (name, args = {}) => {
@@ -70,6 +68,33 @@ test("ClientSafeError messages pass through unchanged", async () => {
     const out = await call("list_source_labels");
     assert.equal(out.isError, true);
     assert.deepEqual(JSON.parse(out.text), { error: "OCR database is unavailable" });
+  });
+});
+
+test("search_ocr fails closed when no required Japanese search repository is available", async () => {
+  await withRepo({}, async (call) => {
+    const out = await call("search_ocr", { query: "sample" });
+    assert.equal(out.isError, true);
+    assert.deepEqual(JSON.parse(out.text), { error: "Japanese OCR search is unavailable" });
+  });
+});
+
+test("search_ocr surfaces a safe Japanese Worker failure without retrying a standard-only search", async () => {
+  let calls = 0;
+  const workerFailure = "Japanese search failed; check the server log and rebuild the index if needed.";
+  await withRepo({}, async (call) => {
+    const out = await call("search_ocr", { query: "sample" });
+    assert.equal(out.isError, true);
+    assert.deepEqual(JSON.parse(out.text), { error: workerFailure });
+    assert.equal(calls, 1);
+  }, {
+    repository: {
+      search: async () => {
+        calls += 1;
+        throw new SearchWorkerError(workerFailure);
+      },
+      close: () => undefined,
+    } as unknown as OcrSearch,
   });
 });
 
@@ -166,8 +191,7 @@ test("search_ocr_literal is no longer advertised as a separate MCP tool", async 
       } as unknown as OcrSearch,
     },
   });
-  const server = startHttpServer(config, createMcpHttpHandler(runtime, config));
-  await once(server, "listening");
+  const server = await startHttpServer(config, createMcpHttpHandler(runtime, config));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp`;
   try {
     const response = await fetch(url, {
@@ -256,8 +280,7 @@ test("search_ocr rejects a limit above configured maxLimit through the registere
       } as unknown as OcrSearch,
     },
   });
-  const server = startHttpServer(config, createMcpHttpHandler(runtime, config));
-  await once(server, "listening");
+  const server = await startHttpServer(config, createMcpHttpHandler(runtime, config));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp`;
   try {
     const res = await fetch(url, {

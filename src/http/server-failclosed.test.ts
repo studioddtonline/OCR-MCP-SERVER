@@ -28,7 +28,7 @@ async function serve(config: AppConfig, withStores: boolean, run: (ctx: { url: s
   const store = new OAuthStore(join(dir, "oauth.sqlite"));
   const tokens = new TokenStore(join(dir, "tokens.sqlite"));
   const apiToken = tokens.create({ name: "t", purpose: "api" }).token;
-  const server: Server = startHttpServer(config, createMcpHttpHandler(createTestMcpRuntime(new OcrRepository(db)), config), withStores ? { status: "ready", store, tokens } : undefined);
+  const server: Server = await startHttpServer(config, createMcpHttpHandler(createTestMcpRuntime(new OcrRepository(db)), config), withStores ? { status: "ready", store, tokens } : undefined);
   const { base } = await waitForTestServer(server);
   try {
     await run({ url: `${base}/mcp`, apiToken });

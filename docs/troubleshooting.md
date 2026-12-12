@@ -31,6 +31,10 @@ cp config/config.oauth.example.json config/config.json
 
 ビルド後の `dist/` にテストまたはテスト支援ファイルが含まれていないことを確認します。`src/` の削除済みファイルが古い作業ディレクトリに残っている場合は、不要な残存ファイルを確認してから `npm run build` を再実行してください。成果物の検査スクリプトを無効化して回避しないでください。
 
+### `address already in use` / `EADDRINUSE`
+
+設定した `server.host` と `server.port` の組み合わせを、別のプロセスが既に使用しています。MCP サーバーを二重起動した場合にも発生します。既存プロセスを停止するか、設定ポートを変更してください。サーバーは待受成功前に起動完了を表示せず、終了コード 1 で終了します。
+
 ## HTTP と MCP
 
 ### `/mcp` が `401` を返す
@@ -50,6 +54,21 @@ curl -i https://<公開ホスト>/mcp
 ### ツール呼び出しが `isError: true` を返す
 
 OCR DB または元画像ストレージの障害では、通常 HTTP 接続全体を 503 にせず、MCP のツール結果としてエラーを返します。ログにある詳細原因に応じて DB パス、列、FTS5、マウント状態を確認します。クライアントへはローカルパスやドライバの詳細が返らない設計です。
+
+## 日本語検索
+
+### `search_ocr` が `Japanese OCR search is unavailable` または Worker エラーを返す
+
+日本語検索は必須です。標準検索だけで代替する動作はありません。次を確認してください。
+
+設定ファイルに古い `japaneseSearch.enabled` などの未知のキーが残っている場合は、起動ログの `[config] Unknown configuration key ignored: <path>` 警告を確認し、不要なキーを削除してください。
+
+- `japaneseSearch.indexPath` が存在する日本語 index の絶対パスであること。OCR DB と認証 DB とは別ファイルにします。
+- `japaneseSearch.extensionPath` が読み取り可能な `libsqlite_vaporetto.so` の絶対パスであること。
+- ネイティブ拡張を `npm run japanese-search:install` で導入し、`npm run japanese-search:check` が成功すること。
+- OCR DB の更新後は `npm run japanese-search:index -- --database=... --index=... --extension=...` で index を再構築し、MCP サーバーを再起動したこと。
+
+Worker の起動失敗は OCR-SEARCH が上限付きで再試行します。ログの `[japanese-search]` / `[ocr-search]` 行を確認してください。再試行上限到達や決定的な index 検証失敗後は、原因を直して再起動してください。どの障害でも標準検索だけへフォールバックしません。他の OCR ツールは利用可能なままです。
 
 ## OAuth
 
