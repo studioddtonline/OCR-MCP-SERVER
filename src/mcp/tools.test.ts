@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { MAX_QUERY_CHILDREN, MAX_QUERY_TERM_CODE_POINTS } from "../features/ocr/query.js";
-import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import type { AppConfig } from "../config/types.js";
@@ -29,8 +28,7 @@ async function withRepo(
   const runtime = createTestMcpRuntime(repo as unknown as OcrRepository, {
     search,
   });
-  const server = startHttpServer(config, createMcpHttpHandler(runtime, config));
-  await once(server, "listening");
+  const server = await startHttpServer(config, createMcpHttpHandler(runtime, config));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp`;
   try {
     await run(async (name, args = {}) => {
@@ -193,8 +191,7 @@ test("search_ocr_literal is no longer advertised as a separate MCP tool", async 
       } as unknown as OcrSearch,
     },
   });
-  const server = startHttpServer(config, createMcpHttpHandler(runtime, config));
-  await once(server, "listening");
+  const server = await startHttpServer(config, createMcpHttpHandler(runtime, config));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp`;
   try {
     const response = await fetch(url, {
@@ -283,8 +280,7 @@ test("search_ocr rejects a limit above configured maxLimit through the registere
       } as unknown as OcrSearch,
     },
   });
-  const server = startHttpServer(config, createMcpHttpHandler(runtime, config));
-  await once(server, "listening");
+  const server = await startHttpServer(config, createMcpHttpHandler(runtime, config));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp`;
   try {
     const res = await fetch(url, {

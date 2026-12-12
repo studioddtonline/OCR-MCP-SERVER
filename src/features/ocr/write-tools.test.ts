@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { once } from "node:events";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { AddressInfo } from "node:net";
@@ -63,12 +62,11 @@ test("update_ocr_text requires ocr:write and rejects reviewed rows through the r
     database: { path: dbPath, busyTimeoutMs: 1000 },
     ocrWrite: { enabled: true },
   };
-  const server = startHttpServer(
+  const server = await startHttpServer(
     config,
     createMcpHttpHandler(createTestMcpRuntime(new OcrRepository(readerDb), { ocrWrite: { repository: writer, log: () => undefined } }), config),
     { status: "ready", store: oauthStore, tokens },
   );
-  await once(server, "listening");
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp`;
   try {
     const denied = await callTool(url, readOnlyToken, { id: 2, newText: "No permission text" });
