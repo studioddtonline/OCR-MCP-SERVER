@@ -29,8 +29,7 @@ async function withRepo(
   const runtime = createTestMcpRuntime(repo as unknown as OcrRepository, {
     search,
   });
-  const server = startHttpServer(config, createMcpHttpHandler(runtime, config));
-  await once(server, "listening");
+  const server = await startHttpServer(config, createMcpHttpHandler(runtime, config));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp`;
   try {
     await run(async (name, args = {}) => {

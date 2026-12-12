@@ -1,6 +1,6 @@
 import { createTempDir, removeTempDir } from "../../test/support/temp-dir.js";
 import assert from "node:assert/strict";
-import { request as httpRequest, type Server } from "node:http";
+import { createServer as createHttpServer, request as httpRequest, type Server } from "node:http";
 import { join } from "node:path";
 import { test } from "node:test";
 import { OcrRepository } from "../features/ocr/repository.js";
@@ -23,7 +23,7 @@ async function withServer(run: (ctx: { url: string; port: number; store: OAuthSt
   ]);
   const store = new OAuthStore(join(dir, "oauth.sqlite"));
   const tokens = new TokenStore(join(dir, "tokens.sqlite"));
-  const server: Server = startHttpServer(testConfig, createMcpHttpHandler(createTestMcpRuntime(new OcrRepository(db)), testConfig), { status: "ready", store, tokens });
+  const server: Server = await startHttpServer(testConfig, createMcpHttpHandler(createTestMcpRuntime(new OcrRepository(db)), testConfig), { status: "ready", store, tokens });
   const { port, base } = await waitForTestServer(server);
   try {
     await run({ url: `${base}/mcp`, port, store, tokens });
@@ -298,5 +298,24 @@ test("MCP token verification runtime errors currently return 500", async () => {
     if (!tokensClosed) tokens.close();
     db.close();
     removeTempDir(dir);
+  }
+});
+
+
+test("startHttpServer rejects EADDRINUSE instead of returning a falsely started server", async () => {
+  const occupied = createHttpServer();
+  await new Promise<void>((resolve) => occupied.listen(0, "127.0.0.1", resolve));
+  const address = occupied.address();
+  assert.ok(address && typeof address === "object");
+  const config = { ...testConfig, server: { ...testConfig.server, host: "127.0.0.1", port: address.port } };
+  const fixture = createOcrFixtureDatabase(":memory:", []);
+  try {
+    await assert.rejects(
+      startHttpServer(config, createMcpHttpHandler(createTestMcpRuntime(new OcrRepository(fixture)), config)),
+      (error: NodeJS.ErrnoException) => error.code === "EADDRINUSE",
+    );
+  } finally {
+    fixture.close();
+    await new Promise<void>((resolve, reject) => occupied.close((error) => error ? reject(error) : resolve()));
   }
 });
