@@ -72,7 +72,7 @@ MCP サーバーは OCR-SEARCH の `japanese.required: true` を指定します�
 - OCR レコードの追加や本文変更は自動でインデックスへ反映されません。新規レコードや変更後の本文を検索対象にするには再構築が必要です。
 - インデックスを置き換えた後は MCP サーバーを再起動してください。実行中の Worker は既存の SQLite 接続を保持します。
 
-日本語 index は Vaporetto による形態素・単語トークン検索です。`search_ocr` の各 AST term は標準 OCR index と日本語 index の双方で評価され、AND / OR / NOT は共通の AST 上で適用されます。日本語 index が無効または利用不能の場合、`search_ocr` はエラーになり標準検索のみでは継続しません。ページングは `search_ocr` の ID 順 `nextAfterId` / `afterId` に統一されます。MCP は OCR-SEARCH の required mode を使うため、日本語検索が利用できない要求を標準検索だけで完了させることはありません。
+日本語 index は Vaporetto による形態素・単語トークン検索です。`search_ocr` の各 AST term は標準 OCR index と日本語 index の双方で評価され、AND / OR / NOT は共通の AST 上で適用されます。日本語 index が無効または利用不能の場合、`search_ocr` はエラーになり標準検索のみでは継続しません。結果は関連度スコア降順、レビュー済み優先、ID 昇順です。関連度順を保ったページングには `offset` を使います。旧 `afterId` は ID による絞り込みであり、関連度順の cursor ではありません。`nextAfterId` は deprecated です。非ゼロの `offset` と `afterId` は併用できません。MCP は OCR-SEARCH の required mode を使うため、日本語検索が利用できない要求を標準検索だけで完了させることはありません。
 
 ## 6. 再構築
 

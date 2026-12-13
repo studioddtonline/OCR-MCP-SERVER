@@ -94,7 +94,7 @@ function createSearchOcrJsonSchema(maxLimit: number): Record<string, unknown> {
         type: "integer",
         minimum: 1,
         maximum: Number.MAX_SAFE_INTEGER,
-        description: "次ページを続けるレコード ID。深い offset より優先。",
+        description: "旧互換の ID フィルター。関連度順ページングの cursor ではありません。関連度順のページングには offset を使用してください。",
       },
       includeTotalCount: {
         type: "boolean",
@@ -157,7 +157,7 @@ export function createOcrToolSchemas(options: Pick<OcrToolOptions, "maxLimit">) 
       reviewed: z.boolean().optional().describe("true matches reviewed/protected rows (any non-zero value or NULL); false matches only reviewed=0 rows."),
       limit: z.number().int().min(1).max(options.maxLimit).optional(),
       offset: z.number().int().min(0).max(1000000).optional(),
-      afterId: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).optional().describe("Continue after this record ID; prefer this cursor over a deep offset."),
+      afterId: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).optional().describe("Legacy ID-based filter; not a cursor for relevance-ranked pagination. Use offset for ranked pages."),
       includeTotalCount: z.boolean().optional().describe("Include the total number of matching records; defaults to true. Set false to skip the COUNT query.")
     }),
     getOcrRecord: z.object({
@@ -186,7 +186,7 @@ export function registerOcrTools(
   const fallback = "OCR database operation failed";
 
   server.registerTool("search_ocr", {
-    description: `Search OCR text with either a plain string or a nested AND/OR/NOT query. Each term is evaluated using the standard OCR index and the required Japanese FTS index. Both the Japanese index and tokenizer must be available; if Japanese search is disabled or unavailable, the tool returns an error rather than standard-only results. Both indexes participate in the same Boolean AST expression. Structured queries support arbitrary nested {type:'and'|'or', nodes:[...]} and {type:'not', node:...} expressions, with up to ${MAX_QUERY_NODES} nodes and ${MAX_QUERY_DEPTH} levels. Each term may contain at most ${MAX_QUERY_TERM_CODE_POINTS} Unicode code points, and AND/OR nodes may have at most ${MAX_QUERY_CHILDREN} children. A query must contain at least one positive term; NOT-only queries are rejected. Terms are treated as literal values, never as raw SQL or FTS5 syntax. Optional label and reviewed filters apply to the whole expression. Results are in record-ID order and include a snippet and nextAfterId; pass nextAfterId as afterId for the next page. The totalCount field reports the total number of matches across all pages (independent of offset/afterId); includeTotalCount defaults to true and can be set to false to skip the COUNT query. Use get_ocr_record for full OCR text.`,
+    description: `Search OCR text with either a plain string or a nested AND/OR/NOT query. Each term is evaluated using the standard OCR index and the required Japanese FTS index. Both the Japanese index and tokenizer must be available; if Japanese search is disabled or unavailable, the tool returns an error rather than standard-only results. Both indexes participate in the same Boolean AST expression. Structured queries support arbitrary nested {type:'and'|'or', nodes:[...]} and {type:'not', node:...} expressions, with up to ${MAX_QUERY_NODES} nodes and ${MAX_QUERY_DEPTH} levels. Each term may contain at most ${MAX_QUERY_TERM_CODE_POINTS} Unicode code points, and AND/OR nodes may have at most ${MAX_QUERY_CHILDREN} children. A query must contain at least one positive term; NOT-only queries are rejected. Terms are treated as literal values, never as raw SQL or FTS5 syntax. Optional label and reviewed filters apply to the whole expression. Results are ordered by relevance score descending, reviewed preference, and record ID ascending. Use offset for relevance-ranked pagination. afterId is a legacy ID-based filter, not a ranked cursor, and cannot be combined with a non-zero offset; nextAfterId is deprecated. The totalCount field reports the total number of matches across all pages (independent of offset/afterId); includeTotalCount defaults to true and can be set to false to skip the COUNT query. Use get_ocr_record for full OCR text.`,
     inputSchema: searchOcrInputSchema(schemas.searchOcr, options.maxLimit)
   }, async ({ query, label, reviewed, limit, offset, afterId, includeTotalCount }, ctx) => guarded("ocr/search_ocr", fallback, async () => {
     if (!search) throw new ClientSafeError(searchUnavailableMessage ?? "Japanese OCR search is unavailable", { cause: new Error(searchUnavailableReason ?? "search was not initialized") });
